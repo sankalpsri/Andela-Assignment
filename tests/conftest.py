@@ -7,7 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.main import create_app
+from app.bootstrap import build_upload_service
 from app.config.settings import Settings
+from app.core.ingestion.service import UploadService
 from app.db.database import Database
 
 
@@ -35,3 +37,12 @@ def client(settings: Settings) -> Iterator[TestClient]:
     """HTTP client bound to a fresh app instance (lifespan runs: tables are created)."""
     with TestClient(create_app(settings)) as test_client:
         yield test_client
+
+
+SAMPLE_DIR = Path(__file__).resolve().parent.parent / "sample_data"
+
+
+@pytest.fixture
+def upload_service(settings: Settings, database: Database) -> UploadService:
+    """Fully wired upload service on the temporary database."""
+    return build_upload_service(settings, database)

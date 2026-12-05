@@ -13,3 +13,12 @@ class ReadModel(BaseModel):
     """Outbound payloads: built from ORM objects."""
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PageRead[T](ReadModel):
+    """One page of a list endpoint."""
+
+    items: list[T]
+    total: int
+    limit: int
+    offset: int

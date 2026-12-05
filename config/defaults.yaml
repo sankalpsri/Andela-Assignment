@@ -21,3 +21,14 @@ logging:
 http:
   correlation_id_header: X-Request-ID
   correlation_id_pattern: "^[A-Za-z0-9._-]{1,128}$"   # inbound IDs not matching are replaced
+
+ingestion:
+  schemas_file: config/ingestion_schemas.yaml   # relative to the project root
+  max_upload_mb: 50
+  chunk_size: 500                # rows per bulk upsert
+  rejected_sample_size: 20       # rejected rows (number + reason) kept in the upload report
+  json_envelopes: [value, Volumes]   # JSON object keys that wrap the record list
+
+pagination:
+  default_limit: 50
+  max_limit: 200

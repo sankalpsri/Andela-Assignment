@@ -12,6 +12,7 @@ from app.core.errors import (
     ConfigurationError,
     ConflictError,
     NotFoundError,
+    PayloadTooLargeError,
     PersistenceError,
     ValidationError,
 )
@@ -21,6 +22,7 @@ PROBLEM_CONTENT_TYPE = "application/problem+json"
 
 _STATUS_BY_ERROR: dict[type[CCOError], HTTPStatus] = {
     ValidationError: HTTPStatus.UNPROCESSABLE_ENTITY,
+    PayloadTooLargeError: HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     NotFoundError: HTTPStatus.NOT_FOUND,
     ConflictError: HTTPStatus.CONFLICT,
     PersistenceError: HTTPStatus.SERVICE_UNAVAILABLE,

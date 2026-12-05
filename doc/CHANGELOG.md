@@ -19,6 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dev tooling configured in `pyproject.toml`: ruff, mypy (strict), pytest-cov, bandit, pip-audit.
 - ADR 0002 (inputs, confidence model, generate-only remediation).
 - Sample data: extra billing columns (AWS usage amount, currency, line-item type and monthly Tax lines; Azure meter sub-category, quantity, billing currency), plus `aws_billing.json` and `azure_billing.json` (Usage Details API shape).
+- Ingestion (M2): `POST /api/v1/uploads`, `GET /api/v1/uploads`, `GET /api/v1/uploads/{id}`. CSV/JSON readers, one config-driven normalizer for 7 export formats (`config/ingestion_schemas.yaml`) with auto-detection, resource-type classification, Azure ID lower-casing, row skip and reject reporting, SHA-256 duplicate guard and bulk upsert on natural keys (R6). New settings `INGESTION__*` and `PAGINATION__*`. `PayloadTooLargeError` (413).
 ### Changed
 - `uploads.provider` is optional for mixed-provider inventory and metrics files. It is still required for billing (C2).
 - AGENTS.md, architecture.md, configuration.md, PROJECT_PLAN.md and ADR 0001 aligned with the approved `app/` layout, a bare `DATABASE_URL` and the milestone-review decisions.

@@ -1,0 +1,147 @@
+# Ingestion formats. Each schema maps one export format to a normalized record (see doc/features/ingestion.md).
+# Adding a format = adding an entry here; no code change.
+#
+# fields:        normalized field -> dotted path in the raw row (or a list of paths tried in order).
+#                Dots descend into objects; numeric parts index lists (Attachments.0.InstanceId).
+# signature:     paths that must exist in the first row for the schema to be selected.
+# include_only:  rows whose path has a value outside the list are skipped (e.g. Tax lines).
+# skip_if_missing: normalized fields whose absence means "skip the row" (not "reject").
+# date_formats:  strptime formats; "iso" = datetime.fromisoformat. Naive values are treated as UTC.
+
+id_case:            # canonical resource-ID casing per provider (G2)
+  aws: preserve
+  azure: lower
+
+schemas:
+  - name: aws_cur_legacy
+    kind: billing
+    provider: aws
+    signature: [lineItem/ResourceId, lineItem/UsageType, lineItem/UnblendedCost]
+    fields:
+      resource_id: lineItem/ResourceId
+      usage_type: lineItem/UsageType
+      service_name: lineItem/ProductCode
+      charge_period_start: lineItem/UsageStartDate
+      billed_cost: lineItem/UnblendedCost          # R8: add fallbacks here (e.g. pricing/publicOnDemandCost)
+      region: product/region
+      usage_quantity: lineItem/UsageAmount
+      usage_unit: pricing/unit
+      currency: lineItem/CurrencyCode
+      account_id: lineItem/UsageAccountId
+    tag_prefix: "resourceTags/"
+    include_only:
+      lineItem/LineItemType: [Usage, DiscountedUsage, SavingsPlanCoveredUsage]
+    skip_if_missing: [resource_id]
+    date_formats: [iso]
+    default_currency: USD
+
+  - name: aws_cur_2
+    kind: billing
+    provider: aws
+    signature: [line_item_resource_id, line_item_usage_type, line_item_unblended_cost]
+    fields:
+      resource_id: line_item_resource_id
+      usage_type: line_item_usage_type
+      service_name: line_item_product_code
+      charge_period_start: line_item_usage_start_date
+      billed_cost: line_item_unblended_cost
+      region: product_region_code
+      usage_quantity: line_item_usage_amount
+      usage_unit: pricing_unit
+      currency: line_item_currency_code
+      account_id: line_item_usage_account_id
+    include_only:
+      line_item_line_item_type: [Usage, DiscountedUsage, SavingsPlanCoveredUsage]
+    skip_if_missing: [resource_id]
+    date_formats: [iso, "%Y-%m-%d %H:%M:%S"]
+    default_currency: USD
+
+  - name: azure_cost_details_csv
+    kind: billing
+    provider: azure
+    signature: [ResourceId, MeterCategory, CostInBillingCurrency]
+    fields:
+      resource_id: ResourceId
+      usage_type: [MeterSubCategory, MeterName, MeterCategory]
+      service_name: MeterCategory
+      charge_period_start: Date
+      billed_cost: CostInBillingCurrency
+      region: ResourceLocation
+      usage_quantity: Quantity
+      usage_unit: UnitOfMeasure
+      currency: BillingCurrency
+      account_id: SubscriptionId
+    tags_json_field: Tags
+    skip_if_missing: [resource_id]
+    date_formats: ["%m/%d/%Y", iso]
+    default_currency: USD
+
+  - name: azure_usage_details_json
+    kind: billing
+    provider: azure
+    signature: [properties.resourceId, properties.costInBillingCurrency]
+    fields:
+      resource_id: properties.resourceId
+      usage_type: [properties.meterSubCategory, properties.meterName, properties.meterCategory]
+      service_name: properties.meterCategory
+      charge_period_start: properties.date
+      billed_cost: properties.costInBillingCurrency
+      region: properties.resourceLocation
+      usage_quantity: properties.quantity
+      usage_unit: properties.unitOfMeasure
+      currency: properties.billingCurrency
+      account_id: properties.subscriptionId
+    skip_if_missing: [resource_id]
+    date_formats: [iso, "%m/%d/%Y"]
+    default_currency: USD
+
+  - name: aws_describe_volumes
+    kind: inventory
+    provider: aws
+    signature: [VolumeId, State, Attachments]
+    fields:
+      resource_id: VolumeId
+      state: State
+      attached_to: Attachments.0.InstanceId
+      created_at: CreateTime
+    constants:
+      resource_type: disk
+    date_formats: [iso]
+
+  - name: azure_disk_list
+    kind: inventory
+    provider: azure
+    signature: [id, diskState, managedBy]
+    fields:
+      resource_id: id
+      state: diskState
+      attached_to: managedBy
+      created_at: timeCreated
+    constants:
+      resource_type: disk
+    date_formats: [iso]
+
+  - name: metrics_generic
+    kind: metrics
+    provider_field: provider
+    signature: [provider, resource_id, avg_cpu_pct, period_days]
+    fields:
+      resource_id: resource_id
+      avg_cpu_pct: avg_cpu_pct
+      period_days: period_days
+
+# Ordered rules deriving line_items.resource_type (first match wins; G3, G5). Patterns are case-insensitive.
+resource_type_rules:
+  - {provider: aws, field: resource_id, pattern: "^vol-", resource_type: disk}
+  - {provider: aws, field: resource_id, pattern: ":snapshot/", resource_type: snapshot}
+  - {provider: aws, field: resource_id, pattern: "^snap-", resource_type: snapshot}
+  - {provider: aws, field: resource_id, pattern: "^i-", resource_type: vm}
+  - {provider: aws, field: resource_id, pattern: "^eipalloc-", resource_type: public_ip}
+  - {provider: aws, field: usage_type, pattern: "(^|-)(PublicIPv4|ElasticIP):", resource_type: public_ip}
+  - {provider: aws, field: usage_type, pattern: "(^|-)EBS:VolumeUsage", resource_type: disk}
+  - {provider: aws, field: usage_type, pattern: "(^|-)EBS:SnapshotUsage", resource_type: snapshot}
+  - {provider: aws, field: usage_type, pattern: "(^|-)BoxUsage", resource_type: vm}
+  - {provider: azure, field: resource_id, pattern: "/providers/microsoft\\.compute/disks/", resource_type: disk}
+  - {provider: azure, field: resource_id, pattern: "/providers/microsoft\\.compute/snapshots/", resource_type: snapshot}
+  - {provider: azure, field: resource_id, pattern: "/providers/microsoft\\.compute/virtualmachines/", resource_type: vm}
+  - {provider: azure, field: resource_id, pattern: "/providers/microsoft\\.network/publicipaddresses/", resource_type: public_ip}

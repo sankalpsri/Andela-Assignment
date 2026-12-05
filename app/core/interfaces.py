@@ -1,14 +1,16 @@
-"""Extension points (ports) of the core. Implementations are registered in `app/bootstrap.py`.
+"""Extension points (ports) of the core. Implementations are wired in `app/bootstrap.py`.
 
-Only interfaces needed by the current and next milestone are declared here (YAGNI):
-rule/evidence and remediation-generator interfaces are added with M3 and M5, next to their domain types.
+Only interfaces needed by implemented milestones are declared here (YAGNI): rule/evidence and
+remediation-generator interfaces are added with M3 and M5, next to their domain types.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Any, BinaryIO, Protocol
 
-from app.core.enums import UploadKind
+from app.core.enums import Provider, UploadKind
+from app.core.ingestion.models import NewUpload, Page, UploadSummary
 from app.core.records import InventoryRecord, LineItemRecord, MetricRecord
 
 type RawRow = Mapping[str, Any]
@@ -31,7 +33,7 @@ class RecordReader(Protocol):
         ...
 
     def read(self, stream: BinaryIO) -> Iterator[RawRow]:
-        """Yield raw rows lazily (streaming; never loads the whole file).
+        """Yield raw rows.
 
         Raises:
             ValidationError: if the file is not well-formed for this format.
@@ -40,21 +42,84 @@ class RecordReader(Protocol):
 
 
 class Normalizer(Protocol):
-    """Maps raw rows of one provider/export format to normalized records."""
+    """Maps raw rows of one export format to normalized records."""
+
+    @property
+    def name(self) -> str:
+        """Format name (e.g. `aws_cur_legacy`)."""
+        ...
 
     @property
     def kind(self) -> UploadKind:
         """The upload kind this normalizer produces records for."""
         ...
 
+    @property
+    def provider(self) -> Provider | None:
+        """Fixed provider of the format, or None when rows carry their own provider."""
+        ...
+
     def can_handle(self, sample: RawRow) -> bool:
-        """Whether a sample row (header signature) belongs to this export format."""
+        """Whether a sample row (its field signature) belongs to this export format."""
         ...
 
     def normalize(self, row: RawRow) -> NormalizedRecord | None:
-        """Normalize one row; return None for rows that are intentionally skipped (e.g. tax lines).
+        """Normalize one row; None for rows that are intentionally skipped (e.g. tax lines).
 
         Raises:
             ValidationError: if the row is malformed (the caller records it as rejected).
         """
+        ...
+
+
+class UploadRepository(Protocol):
+    """Persistence of upload metadata."""
+
+    def exists_with_hash(self, file_sha256: str) -> bool:
+        """Whether a file with this content hash was already uploaded."""
+        ...
+
+    def create(self, upload: NewUpload) -> int:
+        """Store a new upload and return its id."""
+        ...
+
+    def set_counts(self, upload_id: int, row_count: int, rejected_rows: int) -> None:
+        """Record how many rows were accepted and rejected."""
+        ...
+
+    def get(self, upload_id: int) -> UploadSummary | None:
+        """One upload, or None."""
+        ...
+
+    def list_page(self, limit: int, offset: int) -> Page[UploadSummary]:
+        """Uploads, newest first."""
+        ...
+
+
+class RecordSink(Protocol):
+    """Bulk upsert of normalized records of one kind."""
+
+    def upsert(self, upload_id: int, records: Sequence[NormalizedRecord]) -> int:
+        """Insert or update records (latest upload wins); return the number written."""
+        ...
+
+
+class IngestionRepositories(Protocol):
+    """Repositories available inside one unit of work."""
+
+    @property
+    def uploads(self) -> UploadRepository:
+        """Upload metadata repository."""
+        ...
+
+    def sink_for(self, kind: UploadKind) -> RecordSink:
+        """The sink storing records of an upload kind."""
+        ...
+
+
+class UnitOfWork(Protocol):
+    """Opens a transaction: commit on success, roll back on any error."""
+
+    def __call__(self) -> AbstractContextManager[IngestionRepositories]:
+        """Enter a transactional scope."""
         ...

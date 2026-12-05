@@ -13,6 +13,10 @@ class ValidationError(CCOError):
     """Input failed validation."""
 
 
+class PayloadTooLargeError(ValidationError):
+    """An uploaded payload exceeds the configured size limit."""
+
+
 class NotFoundError(CCOError):
     """A requested entity does not exist."""
 

@@ -26,6 +26,16 @@ class UploadKind(StrEnum):
 PROVIDER_REQUIRED_KINDS: frozenset[UploadKind] = frozenset({UploadKind.BILLING})
 
 
+class ResourceType(StrEnum):
+    """Normalized resource categories the rules reason about."""
+
+    DISK = "disk"
+    VM = "vm"
+    PUBLIC_IP = "public_ip"
+    SNAPSHOT = "snapshot"
+    OTHER = "other"
+
+
 class Confidence(StrEnum):
     """How strongly a finding is supported: confirmed by inventory/metrics/explicit signal, or heuristic."""
 

@@ -22,12 +22,12 @@ Upload ─► Reader (CSV|JSON) ─► Normalizer (AWS CUR | Azure cost | descri
 ## Layers
 | Path | Contents |
 |---|---|
-| `app/api/` | Routes, dependencies, `CorrelationIdMiddleware`, RFC 7807 error handlers (`errors.py`) |
-| `app/core/` | `enums`, `records` (normalized data), `interfaces` (Protocols), `errors`, `time`. Ingestion, rules, remediation and services come in later milestones. **No framework imports.** |
-| `app/db/` | `Database` (engine, `session_scope` unit of work, dialect profiles), ORM `models`, portable `types` |
+| `app/api/` | Routes (`health`, `uploads`), pagination, dependencies, `CorrelationIdMiddleware`, RFC 7807 error handlers (`errors.py`) |
+| `app/core/` | `enums`, `records` (normalized data), `interfaces` (Protocols), `errors`, `time`. `ingestion/` (schema config, readers, `MappedNormalizer`, `ResourceTypeClassifier`, registries, `UploadService`). Rules, remediation and the other services come in later milestones. **No framework imports.** |
+| `app/db/` | `Database` (engine, `session_scope` unit of work, dialect profiles), ORM `models`, portable `types`, `repositories` (uploads, bulk-upsert record sinks), `unit_of_work` (`SqlUnitOfWork`) |
 | `app/schemas/` | Pydantic `Create`/`Read` DTOs |
-| `app/config/` | `settings.py` (typed, YAML defaults), `logging.py` (structlog) |
-| `app/bootstrap.py` | Composition root (`Container`: settings, database, clock) |
+| `app/config/` | `settings.py` (typed, YAML defaults), `logging.py` (structlog), `ingestion.py` (loads `config/ingestion_schemas.yaml`) |
+| `app/bootstrap.py` | Composition root (`Container`: settings, database, clock, upload service) |
 | `dashboard/` | Streamlit app (M6) |
 | `scripts/` | `generate_samples.py` + `sample_generator/`, `elapsed.py` |
 
@@ -35,7 +35,8 @@ Upload ─► Reader (CSV|JSON) ─► Normalizer (AWS CUR | Azure cost | descri
 - `Database.session_scope()` is the unit of work: it commits on success, rolls back and raises `PersistenceError` on failure, and always closes.
 - SQLite specifics (pragmas, `check_same_thread`, creating the DB directory) are chosen from a dialect-profile map.
 - Tables are created at startup by `build_container`.
-- Data model: [features/data-model.md](features/data-model.md).
+- Ingestion writes through core ports (`UnitOfWork`, `UploadRepository`, `RecordSink`) implemented in `app/db`. One upload is one transaction. Rows are bulk-upserted (`INSERT … ON CONFLICT DO UPDATE`, chosen per dialect from a map) on the natural key, so overlapping exports don't duplicate (R6).
+- Data model: [features/data-model.md](features/data-model.md). Ingestion: [features/ingestion.md](features/ingestion.md).
 
 ## Findings lifecycle
 `open → approved`, `open → ignored`, `approved → open`, `ignored → open`. Transitions are a configured map, and every transition writes an `audit_events` row with its actor (R12). Only `approved` findings are exported in remediation scripts.

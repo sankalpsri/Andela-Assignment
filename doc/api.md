@@ -6,3 +6,20 @@ Base path: `/api/v1`. Errors use an RFC 7807-style body: `type`, `title`, `statu
 | Method | Path | Description | Feature doc |
 |---|---|---|---|
 | GET | `/api/v1/health` | Liveness: `{status, app, version, environment}`, no I/O | n/a |
+| POST | `/api/v1/uploads` | Multipart: `file` (`.csv`/`.json`), `kind` (`billing`\|`inventory`\|`metrics`), optional `provider` (`aws`\|`azure`; checked against the detected format). Returns **201** with an upload report: `upload`, `source_format`, `accepted_rows`, `skipped_rows`, `rejected_rows`, `rejected_samples[{row_number, reason}]`. | [ingestion](features/ingestion.md) |
+| GET | `/api/v1/uploads?limit=&offset=` | Newest first. Returns `{items, total, limit, offset}`. `limit` ≤ `PAGINATION__MAX_LIMIT`. | [ingestion](features/ingestion.md) |
+| GET | `/api/v1/uploads/{id}` | One upload | [ingestion](features/ingestion.md) |
+
+### Upload errors
+| Status | When |
+|---|---|
+| 409 | The same file (SHA-256) was already uploaded |
+| 413 | File larger than `INGESTION__MAX_UPLOAD_MB` |
+| 422 | Missing form fields, unsupported extension, empty or malformed file, unknown format, provider contradicts the detected format, `limit` above the maximum |
+| 404 | `GET /uploads/{id}` for an unknown id |
+| 503 | Database failure; the whole upload is rolled back |
+
+Example:
+```powershell
+curl.exe -F "kind=billing" -F "file=@sample_data/aws_billing.csv" http://127.0.0.1:8000/api/v1/uploads
+```

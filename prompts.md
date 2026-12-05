@@ -198,3 +198,13 @@ Yes, start
 ```
 
 **Outcome:** M1 completed (structlog + correlation ID + redaction, RFC 7807 errors, YAML-backed settings, core Protocols, bootstrap, ruff/mypy/pytest-cov/bandit/pip-audit); AGENTS.md/architecture/config/plan/ADR 0001 aligned, ADR 0002 added; `uploads.provider` optional for mixed files; samples extended (columns, Tax lines, JSON billing). 32 tests passing.
+
+---
+
+## Turn 11 — 2026-12-05T21:05:35Z UTC / 2026-12-06 02:35:35 IST — Elapsed: 2h 11m
+
+```
+Yes, start M2
+```
+
+**Outcome:** M2 ingestion: readers, config-driven normalizers for 7 formats (`config/ingestion_schemas.yaml`), UploadService, `POST/GET /api/v1/uploads`; 87 tests passing, 98% coverage; ruff/mypy/bandit clean; docs updated.

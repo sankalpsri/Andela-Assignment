@@ -36,3 +36,19 @@ class UploadRead(ReadModel):
     row_count: int
     rejected_rows: int
     uploaded_at: datetime
+
+
+class RejectedRowRead(ReadModel):
+    row_number: int
+    reason: str
+
+
+class UploadReportRead(ReadModel):
+    """Result of `POST /uploads`."""
+
+    upload: UploadRead
+    source_format: str
+    accepted_rows: int
+    skipped_rows: int
+    rejected_rows: int
+    rejected_samples: list[RejectedRowRead]

@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -21,6 +21,7 @@ from pydantic_settings import (
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_FILE_ENV = "APP_CONFIG_FILE"
 DEFAULT_CONFIG_FILE = PROJECT_ROOT / "config" / "defaults.yaml"
+BYTES_PER_MB = 1024 * 1024  # unit conversion
 
 
 def config_file_path() -> Path:
@@ -48,6 +49,33 @@ class HttpSettings(_Group):
     correlation_id_pattern: str
 
 
+class IngestionSettings(_Group):
+    """Upload limits and the format-schema file."""
+
+    schemas_file: Path
+    max_upload_mb: int = Field(gt=0)
+    chunk_size: int = Field(gt=0)
+    rejected_sample_size: int = Field(ge=0)
+    json_envelopes: tuple[str, ...]
+
+    @property
+    def schemas_path(self) -> Path:
+        """Absolute path of the schema file (relative paths resolve against the project root)."""
+        return self.schemas_file if self.schemas_file.is_absolute() else PROJECT_ROOT / self.schemas_file
+
+    @property
+    def max_upload_bytes(self) -> int:
+        """Upload size cap in bytes."""
+        return self.max_upload_mb * BYTES_PER_MB
+
+
+class PaginationSettings(_Group):
+    """List endpoint paging."""
+
+    default_limit: int = Field(gt=0)
+    max_limit: int = Field(gt=0)
+
+
 class Settings(BaseSettings):
     """Root settings object. Nested groups are added per milestone."""
 
@@ -69,6 +97,8 @@ class Settings(BaseSettings):
     sqlite_journal_mode: Literal["WAL", "DELETE", "TRUNCATE", "MEMORY"]
     logging: LoggingSettings
     http: HttpSettings
+    ingestion: IngestionSettings
+    pagination: PaginationSettings
 
     @classmethod
     def settings_customise_sources(
