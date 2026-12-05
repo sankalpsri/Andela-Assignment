@@ -9,6 +9,7 @@ import structlog
 from dashboard.api_client import ApiClient, ApiError
 from dashboard.config import DashboardSettings
 from dashboard.context import DashboardApi, PageContext
+from dashboard.logging_setup import configure_logging
 from dashboard.views import findings, overview, scripts, upload
 
 logger = structlog.get_logger(__name__)
@@ -26,8 +27,10 @@ _NOTICE_BY_STATUS: dict[int | None, Callable[[str], object]] = {404: st.warning,
 
 @st.cache_resource
 def load_settings() -> DashboardSettings:
-    """Settings, validated once per process (fails fast on bad config)."""
-    return DashboardSettings()  # values come from env and YAML
+    """Settings, validated once per process (fails fast on bad config); also configures logging."""
+    settings = DashboardSettings()  # values come from env and YAML
+    configure_logging(settings.logging)
+    return settings
 
 
 @st.cache_resource

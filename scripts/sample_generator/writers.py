@@ -25,8 +25,10 @@ def write_csv(path: Path, columns: Sequence[str], rows: Iterable[dict[str, Any]]
 
 
 def write_metrics(path: Path, metrics: Iterable[MetricRow]) -> int:
+    """Write the metrics CSV and return the number of rows."""
     return write_csv(path, METRIC_COLUMNS, (asdict(metric) for metric in metrics))
 
 
 def write_json(path: Path, document: Any) -> None:
+    """Write a JSON document with a trailing newline (LF line endings)."""
     path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8", newline="\n")

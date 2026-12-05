@@ -18,7 +18,7 @@
    - `dashboard/config.py` (`DashboardSettings`, `config/dashboard.yaml`), `dashboard/api_client.py` (`ApiClient`, `ApiError`), `dashboard/context.py` (`DashboardApi` Protocol, `PageContext`), `dashboard/presenters.py` (pure formatting), `dashboard/views/` (one module per page), `dashboard/shell.py` (page map, sidebar, error boundary, client wiring) and `dashboard/app.py` (three-line entry point).
    - `scripts/run_dashboard.ps1`. No ADR: the plan already names Streamlit and an API-only client.
 4. **Interfaces:** `DashboardApi` Protocol (the methods the pages use), implemented by `ApiClient`; pages are `render(ctx: PageContext)` functions registered in the `PAGES` map. No API change.
-5. **Configuration:** `config/dashboard.yaml` with env overrides `DASHBOARD_*` (nested `__`): `title`, `api_base_url`, `api_prefix`, `api_key`, `api_key_header`, `actor_header`, `actor`, `timeout.connect_s`, `timeout.read_s`, `retry.max_attempts`, `retry.backoff_base_s`, `retry.backoff_max_s`, `page_size`. `DASHBOARD_CONFIG_FILE` overrides the file path.
+5. **Configuration:** `config/dashboard.yaml` with env overrides `DASHBOARD_*` (nested `__`): `title`, `api_base_url`, `api_prefix`, `api_key`, `api_key_header`, `actor_header`, `actor`, `logging.level`, `logging.format`, `timeout.connect_s`, `timeout.read_s`, `retry.max_attempts`, `retry.backoff_base_s`, `retry.backoff_max_s`, `page_size`. `DASHBOARD_CONFIG_FILE` overrides the file path.
 6. **Data:** none.
 7. **Failure modes:**
 
@@ -80,3 +80,4 @@ See §1.7.
 | Date | Change |
 |---|---|
 | 2026-12-06 | Initial dashboard (M6). |
+| 2026-12-06 | M7: dashboard logging configured (`logging.level`, `logging.format`; stderr through the `dashboard` logger); upload loop moved to `upload_files` so it is unit-tested. |

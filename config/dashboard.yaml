@@ -8,6 +8,9 @@ api_key_header: X-API-Key
 actor_header: X-Actor
 actor: dashboard-user            # default "acting as" name recorded in the audit trail (editable in the sidebar)
 page_size: 25
+logging:
+  level: INFO
+  format: console                # console | json
 timeout:
   connect_s: 3
   read_s: 60                     # uploads and analysis can take a few seconds

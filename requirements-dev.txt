@@ -42,6 +42,7 @@ cyclonedx-python-lib==11.14.0
     # via pip-audit
 defusedxml==0.7.1
     # via py-serializable
+detect-secrets==1.5.0
 fastapi==0.165.2
     # via cloud-cost-optimizer
 filelock==4.3.3
@@ -168,6 +169,7 @@ pyyaml==6.0.4
     # via
     #   bandit
     #   cloud-cost-optimizer
+    #   detect-secrets
     #   uvicorn
 referencing==0.37.0
     # via
@@ -176,6 +178,7 @@ referencing==0.37.0
 requests==2.34.2
     # via
     #   cachecontrol
+    #   detect-secrets
     #   pip-audit
     #   streamlit
 rich==15.0.0

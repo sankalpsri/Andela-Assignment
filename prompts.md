@@ -262,3 +262,14 @@ Done when: All the new pytest cases for Streamlit dashboard passes. Commit
 ```
 
 **Outcome:** M6 Streamlit dashboard: own settings (config/dashboard.yaml, DASHBOARD_*), API-only ApiClient (httpx2, timeouts, tenacity retries for idempotent calls only, friendly ApiError), Overview/Upload/Findings/Scripts views with an error boundary. 266 tests passing (59 new: config, client with MockTransport, contract against the real API, presenters, AppTest UI); ruff/mypy/bandit/pip-audit clean; docs updated; committed.
+
+---
+
+## Turn 17 — 2026-12-05T22:38:26Z UTC / 2026-12-06 04:08:26 IST — Elapsed: 3h 44m
+
+```
+Let's start with M7
+Done when: All the new pytest cases for Tests and coverage, ruff/mypy/bandit/pip-audit, docs sweep, README passes. Commit
+```
+
+**Outcome:** M7 quality gates and docs sweep: scripts/check.ps1 (ruff lint+format, mypy strict incl. tests, bandit, pip-audit, detect-secrets with reviewed baseline, pytest with 95% coverage floor over app/dashboard/scripts), optional pre-commit config, tests/quality enforcing AGENTS rules (layers, size/nesting limits, banned calls, env access) and docs consistency, ruff D (docstrings) and T20, dashboard logging config. Fixed: CRLF stdin bug in the bash test (WSL), broken PROJECT_PLAN link, risks.md overstating R8/R9/R11. 428 tests passing, 99.28% coverage, all gates green; committed.

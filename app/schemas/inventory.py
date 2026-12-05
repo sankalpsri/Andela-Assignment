@@ -10,6 +10,8 @@ from app.schemas.base import CreateModel, ReadModel
 
 
 class InventoryItemCreate(CreateModel):
+    """Inventory record to store."""
+
     provider: Provider
     resource_id: str = Field(min_length=1, max_length=RESOURCE_ID_LEN)
     resource_type: str = Field(min_length=1, max_length=SHORT_LEN)
@@ -20,6 +22,8 @@ class InventoryItemCreate(CreateModel):
 
 
 class InventoryItemRead(ReadModel):
+    """Inventory record as returned by the API."""
+
     provider: Provider
     resource_id: str
     resource_type: str

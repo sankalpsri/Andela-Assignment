@@ -1,11 +1,38 @@
 """Upload page: send billing, inventory or metrics files, then run the analysis."""
 
+from collections.abc import Sequence
+from typing import Protocol
+
 import streamlit as st
 
 from dashboard import presenters
-from dashboard.context import PageContext
+from dashboard.api_client import Json
+from dashboard.context import DashboardApi, PageContext
 
 AUTO_DETECT = "auto-detect"
+
+
+class NamedFile(Protocol):
+    """What the upload needs from a Streamlit `UploadedFile`."""
+
+    @property
+    def name(self) -> str:
+        """File name as uploaded."""
+        ...
+
+    def getvalue(self) -> bytes:
+        """File content."""
+        ...
+
+
+def upload_files(api: DashboardApi, files: Sequence[NamedFile], kind: str, provider_choice: str) -> list[Json]:
+    """Upload each file in order and return the reports.
+
+    Raises:
+        ApiError: on the first file the API rejects; earlier files stay uploaded.
+    """
+    provider = None if provider_choice == AUTO_DETECT else provider_choice
+    return [api.upload(file.name, file.getvalue(), kind, provider) for file in files]
 
 
 def _upload_form(ctx: PageContext) -> None:
@@ -16,8 +43,7 @@ def _upload_form(ctx: PageContext) -> None:
         submitted = st.form_submit_button("Upload")
     if not submitted or not files:
         return
-    for file in files:
-        report = ctx.api.upload(file.name, file.getvalue(), kind, None if provider == AUTO_DETECT else provider)
+    for report in upload_files(ctx.api, files, kind, provider):
         st.success(presenters.upload_summary(report))
         if report["rejected_samples"]:
             st.dataframe(report["rejected_samples"], hide_index=True)

@@ -12,6 +12,8 @@ from app.schemas.base import CreateModel, ReadModel
 
 
 class FindingCreate(CreateModel):
+    """Finding produced by the rule engine."""
+
     rule_id: str = Field(min_length=1, max_length=SHORT_LEN)
     provider: Provider
     resource_id: str = Field(min_length=1, max_length=RESOURCE_ID_LEN)
@@ -25,6 +27,8 @@ class FindingCreate(CreateModel):
 
 
 class FindingRead(ReadModel):
+    """Finding as returned by the API."""
+
     id: int
     rule_id: str
     provider: Provider

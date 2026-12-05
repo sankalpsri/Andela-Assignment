@@ -3,7 +3,8 @@
 - Secrets come only from env or `.env` (git-ignored) and are typed as `SecretStr`. They are never logged.
 - Remediation is **generate-only** (ADR 0002): the app never calls a cloud. Exported scripts are **dry-run by default** (`REMEDIATION__DRY_RUN_DEFAULT`), contain **approved** findings only, and approvals are audited.
 - Parameterised SQL only (ORM). `yaml.safe_load` only.
-- Scans: `bandit`, `pip-audit`, `detect-secrets`.
+- Scans: `bandit`, `pip-audit` and `detect-secrets`, all run by `scripts/check.ps1` (and the optional pre-commit hooks). Secret findings are checked against `.secrets.baseline`, whose entries are reviewed placeholders (`user:pass` URL examples, header names, test keys); a test keeps every entry marked as reviewed.
+- `tests/quality` fails the build on `eval`, `exec`, `pickle`, `yaml.load`, `print`, bare or silent `except`, and `os.environ` reads outside the settings modules.
 
 ## API
 - **API key:** `SECURITY__API_KEY` (a `SecretStr`) protects every `/api/v1` route except `/health`, checked in constant time. Startup fails without a key unless `ENVIRONMENT` is in `SECURITY__ANONYMOUS_ENVIRONMENTS` (default `dev`, `test`). 401 responses never echo the key.

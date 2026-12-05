@@ -1,6 +1,7 @@
 """Turns planted resources into the expected-findings document."""
 
 from collections.abc import Iterable
+from datetime import timedelta
 from typing import Any
 
 from sample_generator.config import Expectation, SampleConfig
@@ -42,6 +43,4 @@ def _decoy(resource: PlantedResource) -> dict[str, str]:
 
 
 def _start(cfg: SampleConfig) -> str:
-    from datetime import timedelta
-
     return (cfg.period.end_date - timedelta(days=cfg.period.days - 1)).isoformat()

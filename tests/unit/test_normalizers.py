@@ -129,3 +129,45 @@ def test_invalid_schema_file_is_a_configuration_error(tmp_path: object) -> None:
     bad.write_text("schemas: []\n", encoding="utf-8")
     with pytest.raises(ConfigurationError):
         load_ingestion_config(bad)
+
+
+def _azure_csv(tags: str) -> dict[str, str]:
+    return {
+        "ResourceId": AZ_DISK,
+        "MeterCategory": "Storage",
+        "MeterSubCategory": "Standard SSD Managed Disks",
+        "CostInBillingCurrency": "1.5",
+        "Date": "11/30/2026",
+        "BillingCurrency": "EUR",
+        "Tags": tags,
+    }
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [('{"env": "prod", "n": 1}', {"env": "prod", "n": "1"}), ("", {})],
+)
+def test_azure_json_tags_are_parsed(registry: NormalizerRegistry, tags: str, expected: dict[str, str]) -> None:
+    row = _azure_csv(tags)
+    record = registry.detect(UploadKind.BILLING, None, row).normalize(row)
+    assert isinstance(record, LineItemRecord)
+    assert record.tags == expected
+
+
+@pytest.mark.parametrize(("tags", "message"), [("{not json", "invalid JSON"), ('["a"]', "expected a JSON object")])
+def test_bad_azure_tags_reject_the_row(registry: NormalizerRegistry, tags: str, message: str) -> None:
+    row = _azure_csv(tags)
+    with pytest.raises(ValidationError, match=message):
+        registry.detect(UploadKind.BILLING, None, row).normalize(row)
+
+
+@pytest.mark.parametrize("provider_source", [{}, {"provider": "aws", "provider_field": "provider"}])
+def test_schema_needs_exactly_one_provider_source(provider_source: dict[str, str]) -> None:
+    from pydantic import ValidationError as PydanticValidationError
+
+    from app.core.ingestion.schema import SourceSchema
+
+    with pytest.raises(PydanticValidationError, match="exactly one"):
+        SourceSchema(
+            name="x", kind=UploadKind.BILLING, signature=("a",), fields={"resource_id": "a"}, **provider_source
+        )

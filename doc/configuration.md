@@ -101,6 +101,8 @@ The dashboard has its own settings, because it is a separate process that only t
 | `DASHBOARD_ACTOR_HEADER` | str | `X-Actor` | Must match `HTTP__ACTOR_HEADER` |
 | `DASHBOARD_ACTOR` | str (`[A-Za-z0-9._@ -]{1,128}`) | `dashboard-user` | Default "Acting as" name recorded in the audit trail (editable in the sidebar) |
 | `DASHBOARD_PAGE_SIZE` | int 1–200 | `25` | Findings per page |
+| `DASHBOARD_LOGGING__LEVEL` | `DEBUG`…`CRITICAL` | `INFO` | Dashboard log level (logs go to stderr through the `dashboard` logger) |
+| `DASHBOARD_LOGGING__FORMAT` | `console` \| `json` | `console` | Pretty console lines or one JSON object per line |
 | `DASHBOARD_TIMEOUT__CONNECT_S` | float > 0 | `3` | Connect timeout (seconds) |
 | `DASHBOARD_TIMEOUT__READ_S` | float > 0 | `60` | Read timeout (seconds); uploads and analysis can take a few seconds |
 | `DASHBOARD_RETRY__MAX_ATTEMPTS` | int 1–10 | `3` | Attempts for idempotent calls (GETs, run analysis). Uploads and status changes are never retried |

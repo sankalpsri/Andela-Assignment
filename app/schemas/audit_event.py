@@ -10,6 +10,8 @@ from app.schemas.base import CreateModel, ReadModel
 
 
 class AuditEventCreate(CreateModel):
+    """Audit event to store for a finding status change."""
+
     finding_id: int = Field(gt=0)
     action: str = Field(min_length=1, max_length=SHORT_LEN)
     from_status: FindingStatus
@@ -19,6 +21,8 @@ class AuditEventCreate(CreateModel):
 
 
 class AuditEventRead(ReadModel):
+    """Audit event as returned by the API."""
+
     id: int
     finding_id: int
     action: str

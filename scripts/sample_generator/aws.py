@@ -58,6 +58,40 @@ def _iso(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
+def _describe_volume(
+    volume_id: str, region: str, volume_type: str, size_gb: int, attached_to: str | None, created: datetime
+) -> dict[str, Any]:
+    """A `describe-volumes` record for one volume."""
+    attachments = [
+        {
+            "AttachTime": _iso(created),
+            "Device": ROOT_DEVICE,
+            "InstanceId": instance_id,
+            "State": "attached",
+            "VolumeId": volume_id,
+            "DeleteOnTermination": True,
+        }
+        for instance_id in [attached_to]
+        if instance_id
+    ]
+    record: dict[str, Any] = {
+        "Attachments": attachments,
+        "AvailabilityZone": f"{region}a",
+        "CreateTime": _iso(created),
+        "Encrypted": True,
+        "Size": size_gb,
+        "SnapshotId": "",
+        "State": "in-use" if attachments else "available",
+        "VolumeId": volume_id,
+        "VolumeType": volume_type,
+        "MultiAttachEnabled": False,
+        "Tags": [{"Key": "Name", "Value": f"sample-{volume_type}-{size_gb}g"}],
+    }
+    iops = _IOPS_BY_TYPE.get(volume_type)
+    record.update({"Iops": iops(size_gb)} if iops else {})
+    return record
+
+
 class AwsScenarioBuilder:
     """Builds the AWS half of the sample data set."""
 
@@ -148,40 +182,8 @@ class AwsScenarioBuilder:
         self._bill_daily(
             volume_id, region, "AmazonEC2", f"EBS:VolumeUsage.{volume_type}", daily, self._period.all_days()
         )
-        self._volumes.append(self._describe_volume(volume_id, region, volume_type, size_gb, attached_to))
-
-    def _describe_volume(
-        self, volume_id: str, region: str, volume_type: str, size_gb: int, attached_to: str | None
-    ) -> dict[str, Any]:
         created = self._period.created_before_start(self._rng, self._cfg.created_days_before_period_range)
-        attachments = [
-            {
-                "AttachTime": _iso(created),
-                "Device": ROOT_DEVICE,
-                "InstanceId": instance_id,
-                "State": "attached",
-                "VolumeId": volume_id,
-                "DeleteOnTermination": True,
-            }
-            for instance_id in [attached_to]
-            if instance_id
-        ]
-        record: dict[str, Any] = {
-            "Attachments": attachments,
-            "AvailabilityZone": f"{region}a",
-            "CreateTime": _iso(created),
-            "Encrypted": True,
-            "Size": size_gb,
-            "SnapshotId": "",
-            "State": "in-use" if attachments else "available",
-            "VolumeId": volume_id,
-            "VolumeType": volume_type,
-            "MultiAttachEnabled": False,
-            "Tags": [{"Key": "Name", "Value": f"sample-{volume_type}-{size_gb}g"}],
-        }
-        iops = _IOPS_BY_TYPE.get(volume_type)
-        record.update({"Iops": iops(size_gb)} if iops else {})
-        return record
+        self._volumes.append(_describe_volume(volume_id, region, volume_type, size_gb, attached_to, created))
 
     def _add_idle_public_ips(self) -> None:
         for _ in range(self._cfg.idle_public_ips.count):

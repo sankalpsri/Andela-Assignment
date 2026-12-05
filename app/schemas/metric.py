@@ -8,6 +8,8 @@ from app.schemas.base import CreateModel, ReadModel
 
 
 class MetricCreate(CreateModel):
+    """Utilization metric to store."""
+
     provider: Provider
     resource_id: str = Field(min_length=1, max_length=RESOURCE_ID_LEN)
     avg_cpu_pct: float = Field(ge=0, le=100)
@@ -16,6 +18,8 @@ class MetricCreate(CreateModel):
 
 
 class MetricRead(ReadModel):
+    """Utilization metric as returned by the API."""
+
     provider: Provider
     resource_id: str
     avg_cpu_pct: float

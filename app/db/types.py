@@ -24,6 +24,7 @@ class UTCDateTime(TypeDecorator[datetime]):
     cache_ok = True
 
     def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        """Convert to UTC before storing; reject naive datetimes."""
         if value is None:
             return None
         if value.tzinfo is None:
@@ -31,6 +32,7 @@ class UTCDateTime(TypeDecorator[datetime]):
         return value.astimezone(UTC)
 
     def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        """Return a timezone-aware UTC datetime."""
         if value is None:
             return None
         # SQLite returns naive values (stored as UTC); Postgres returns aware values.
@@ -48,9 +50,11 @@ class _SQLiteDecimal(TypeDecorator[Decimal]):
         self._quantum = Decimal(1).scaleb(-scale)
 
     def process_bind_param(self, value: Decimal | None, dialect: Dialect) -> str | None:
+        """Bind the exact decimal as text."""
         return None if value is None else format(Decimal(value), "f")
 
     def process_result_value(self, value: Any, dialect: Dialect) -> Decimal | None:
+        """Read the stored value back as a Decimal (None stays None)."""
         return None if value is None else Decimal(str(value)).quantize(self._quantum)
 
 

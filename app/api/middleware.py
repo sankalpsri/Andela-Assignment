@@ -24,6 +24,7 @@ class CorrelationIdMiddleware:
         self._pattern = re.compile(settings.correlation_id_pattern)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Bind a correlation ID for the request, echo it in the response and log the request."""
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return

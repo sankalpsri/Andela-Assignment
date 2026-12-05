@@ -28,6 +28,8 @@ class UploadCreate(CreateModel):
 
 
 class UploadRead(ReadModel):
+    """Upload as returned by the API."""
+
     id: int
     provider: Provider | None
     kind: UploadKind
@@ -39,6 +41,8 @@ class UploadRead(ReadModel):
 
 
 class RejectedRowRead(ReadModel):
+    """A rejected row: its number in the file and the reason."""
+
     row_number: int
     reason: str
 

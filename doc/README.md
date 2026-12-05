@@ -5,7 +5,7 @@ Cloud Cost Optimizer & Remediation Engine. The rules for keeping these docs curr
 | Doc | Purpose |
 |---|---|
 | [PROJECT_PLAN.md](PROJECT_PLAN.md) | Approved MVP plan and milestones |
-| [milestone-review.md](milestone-review.md) | Milestone status, gaps, conflicts and decisions |
+| [milestone-review.md](milestone-review.md) | Mid-project review (Turn 10) and final milestone status |
 | [risks.md](risks.md) | Risk & ambiguity register (proposals awaiting approval) |
 | [architecture.md](architecture.md) | Layers, components, data flow |
 | [configuration.md](configuration.md) | Every configuration key |
@@ -27,3 +27,4 @@ Add a row here for each new feature doc.
 | Findings workflow and summary | [features/findings-workflow.md](features/findings-workflow.md) | Done |
 | Remediation (commands and scripts) | [features/remediation.md](features/remediation.md) | Done |
 | Dashboard (Streamlit) | [features/dashboard.md](features/dashboard.md) | Done |
+| Quality gates and docs sweep | [features/quality-gates.md](features/quality-gates.md) | Done |

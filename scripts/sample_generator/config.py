@@ -13,16 +13,22 @@ class _Strict(BaseModel):
 
 
 class PeriodConfig(_Strict):
+    """Billing period: last day and length in days."""
+
     end_date: date
     days: int = Field(gt=0)
 
 
 class Expectation(_Strict):
+    """Rule and confidence a planted resource must produce."""
+
     rule_id: str
     confidence: str
 
 
 class AwsInstanceSpec(_Strict):
+    """One group of AWS instances (type, count, CPU and role)."""
+
     count: int = Field(ge=0)
     instance_type: str
     cpu_pct_range: tuple[float, float]
@@ -31,41 +37,57 @@ class AwsInstanceSpec(_Strict):
 
 
 class AwsInstances(_Strict):
+    """AWS instance groups."""
+
     idle: AwsInstanceSpec
     busy: AwsInstanceSpec
 
 
 class AwsRootVolume(_Strict):
+    """Root EBS volume attached to every AWS instance."""
+
     volume_type: str
     size_gb: int = Field(gt=0)
 
 
 class AwsUnattachedVolumes(_Strict):
+    """Unattached EBS volumes to plant."""
+
     count: int = Field(ge=0)
     volume_types: list[str]
     size_gb_range: tuple[int, int]
 
 
 class CountSpec(_Strict):
+    """A number of resources with their expectation."""
+
     count: int = Field(ge=0)
 
 
 class SnapshotSpec(_Strict):
+    """Snapshots of one age band."""
+
     billed_days: list[int]
     size_gb_range: tuple[int, int]
 
 
 class AwsSnapshots(_Strict):
+    """AWS snapshot groups (old and recent)."""
+
     old: SnapshotSpec
     young: SnapshotSpec
 
 
 class SizedCountSpec(_Strict):
+    """A number of resources of one size."""
+
     count: int = Field(ge=0)
     size_gb_range: tuple[int, int]
 
 
 class AwsPrices(_Strict):
+    """AWS unit prices used to build charges."""
+
     ebs_gb_month: dict[str, Decimal]
     snapshot_gb_month: Decimal
     instance_hour: dict[str, Decimal]
@@ -75,6 +97,8 @@ class AwsPrices(_Strict):
 
 
 class AwsConfig(_Strict):
+    """AWS scenario settings."""
+
     account_id: str
     currency: str
     tax_rate: Decimal
@@ -91,22 +115,30 @@ class AwsConfig(_Strict):
 
 
 class AzureVmSpec(_Strict):
+    """One group of Azure VMs."""
+
     count: int = Field(ge=0)
     size: str
     cpu_pct_range: tuple[float, float]
 
 
 class AzureVms(_Strict):
+    """Azure VM groups."""
+
     idle: AzureVmSpec
     busy: AzureVmSpec
 
 
 class AzureOsDisk(_Strict):
+    """OS disk attached to every Azure VM."""
+
     sku: str
     size_gb: int = Field(gt=0)
 
 
 class AzureUnattachedDisks(_Strict):
+    """Unattached Azure managed disks to plant."""
+
     count: int = Field(ge=0)
     skus: list[str]
     size_gb: int = Field(gt=0)
@@ -114,17 +146,23 @@ class AzureUnattachedDisks(_Strict):
 
 
 class AzureGroupedCount(_Strict):
+    """A number of resources placed in one resource group."""
+
     count: int = Field(ge=0)
     resource_group: str
 
 
 class AzurePrices(_Strict):
+    """Azure unit prices used to build charges."""
+
     vm_hour: dict[str, Decimal]
     disk_month: dict[str, Decimal]
     public_ip_hour: Decimal
 
 
 class AzureConfig(_Strict):
+    """Azure scenario settings."""
+
     subscription_id: str
     currency: str
     meter_sub_category: dict[str, str]
@@ -139,6 +177,8 @@ class AzureConfig(_Strict):
 
 
 class SampleConfig(_Strict):
+    """Root of `config/sample_data.yaml`."""
+
     seed: int
     output_dir: Path
     period: PeriodConfig

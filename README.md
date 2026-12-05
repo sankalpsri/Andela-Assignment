@@ -2,7 +2,15 @@
 
 FinOps tool. It ingests AWS and Azure billing exports (CSV/JSON), finds orphaned resources (unattached disks, idle public IPs, idle VMs, old snapshots) and **generates** the CLI commands and SDK code that decommission them. Commands are produced, never run; dry-run is the default and a snapshot is taken first.
 
-> **Status:** M5 done. Upload files with `POST /api/v1/uploads`, run `POST /api/v1/analysis/run`, review findings (`/api/v1/findings`, approve / ignore / reopen with an audit trail) and read KPIs at `/api/v1/summary`, and download a dry-run-by-default remediation script for approved findings from `/api/v1/remediation/script` (see [doc/api.md](doc/api.md)). M6 done: a Streamlit dashboard does all of this in the browser. M7 (hardening and docs sweep) is next.
+> **Status:** MVP complete (M1–M7). 428 tests, 99 % coverage; ruff, mypy (strict), bandit, pip-audit and secret scanning are clean.
+
+## What it does
+1. **Upload** billing exports (AWS CUR legacy and 2.0, Azure cost details CSV and usage details JSON), plus optional inventory and metrics files. The format is detected automatically.
+2. **Analyse:** four rules (`unattached_disk`, `idle_public_ip`, `idle_vm`, `old_snapshot`) produce findings with a confidence (`high` from inventory or metrics, `suspected` from billing alone), evidence and estimated monthly savings.
+3. **Review:** approve, ignore or reopen each finding; every change is audited with who, when and why.
+4. **Remediate:** download a `.sh` or `.py` script for approved findings: snapshot first, destructive steps marked, VM deletion commented out, and **dry-run by default**.
+
+Use it from the **dashboard** or the **API** ([doc/api.md](doc/api.md), OpenAPI at `/docs`).
 
 ## Quick start (uv)
 ```powershell
@@ -15,7 +23,7 @@ python -m uv run uvicorn app.api.main:app --port 8000
 - OpenAPI UI: http://127.0.0.1:8000/docs
 
 ## Dashboard
-Start the API, then the dashboard in a second terminal:
+Start the API, then the dashboard in a second terminal. Try it with the files in `sample_data/` (Upload page, then **Run analysis**):
 ```powershell
 .\scripts\run_api.ps1
 .\scripts\run_dashboard.ps1       # http://localhost:8501
@@ -32,13 +40,31 @@ This writes reproducible AWS and Azure billing, inventory and metrics files with
 Set `DATABASE_URL=postgresql+psycopg://user:pass@host:5432/db` in `.env` and run `python -m uv sync --extra postgres`. No code changes are needed.
 
 ## Quality checks
+Run every gate at once (stops at the first failure):
 ```powershell
-python -m uv run pytest --cov
-python -m uv run ruff check .
-python -m uv run mypy app scripts dashboard tests
-python -m uv run bandit -c pyproject.toml -r app scripts dashboard
-python -m uv run pip-audit
+.\scripts\check.ps1
 ```
+It runs, in order:
+```powershell
+python -m uv run ruff check .
+python -m uv run ruff format --check .
+python -m uv run mypy app scripts dashboard tests
+python -m uv run bandit -q -c pyproject.toml -r app scripts dashboard
+python -m uv run pip-audit
+git ls-files -z | python -m uv run python scripts/scan_secrets.py
+python -m uv run pytest --cov            # fails below 95 % coverage
+```
+Tests live in `tests/unit`, `tests/integration`, `tests/api`, `tests/dashboard` and `tests/quality`. The quality tests check the AGENTS.md rules (layers, size limits, banned calls) and that the docs match the code. Optional git hooks: `python -m uv run --with pre-commit pre-commit install`. See [doc/features/quality-gates.md](doc/features/quality-gates.md).
+
+## Project layout
+| Path | Contents |
+|---|---|
+| `app/` | API: `core` (pure domain), `db`, `schemas`, `api`, `config`, `bootstrap.py` |
+| `dashboard/` | Streamlit app (talks to the API only) |
+| `config/` | `defaults.yaml`, `dashboard.yaml`, export formats, remediation templates, sample-data spec |
+| `scripts/` | Run and check scripts, sample generator, elapsed timer |
+| `sample_data/` | Generated sample files and `expected_findings.json` |
+| `doc/` | Architecture, configuration, API, security, ADRs, feature docs |
 
 ## Without uv
 `pip install -r requirements-dev.txt`. These files are exported from `uv.lock` with exact pins. Regenerate them with `uv export` (see [doc/configuration.md](doc/configuration.md)).

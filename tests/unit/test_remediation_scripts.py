@@ -53,12 +53,13 @@ def test_shell_script() -> None:
 @pytest.mark.skipif(not _bash_available(), reason="bash not available")
 def test_shell_script_syntax_and_dry_run_output() -> None:
     bash = shutil.which("bash") or "bash"
-    script = ShellScriptRenderer().render(_bundle())
-    assert subprocess.run([bash, "-n"], input=script, text=True, check=False).returncode == 0  # noqa: S603  # nosec B603
+    # Bytes, not text: text mode on Windows turns LF into CRLF on stdin, which WSL bash rejects.
+    script = ShellScriptRenderer().render(_bundle()).encode("utf-8")
+    assert subprocess.run([bash, "-n"], input=script, check=False).returncode == 0  # noqa: S603  # nosec B603
     # Executing in dry-run only prints (no aws CLI needed): proves nothing is run by default.
-    result = subprocess.run([bash, "-s"], input=script, text=True, capture_output=True, check=False)  # noqa: S603  # nosec B603
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == [
+    result = subprocess.run([bash, "-s"], input=script, capture_output=True, check=False)  # noqa: S603  # nosec B603
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert result.stdout.decode("utf-8").splitlines() == [
         "[dry-run] aws ec2 create-snapshot --volume-id vol-1",
         "[dry-run] aws ec2 delete-volume --volume-id vol-1",
     ]

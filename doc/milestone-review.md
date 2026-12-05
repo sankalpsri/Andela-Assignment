@@ -1,5 +1,7 @@
 # Milestone Review: gaps and conflicts (2026-12-05, elapsed 1h 59m)
 
+> Sections 1–5 are the review written at Turn 10 and are kept as history. The final status is in §6.
+
 This compares [PROJECT_PLAN.md](PROJECT_PLAN.md) §12 against the repo at commit `8cfc043`.
 
 ## 1. Milestone status
@@ -49,3 +51,16 @@ This compares [PROJECT_PLAN.md](PROJECT_PLAN.md) §12 against the repo at commit
 
 ## 5. Status after Turn 10
 Done: C1 (design), C2, C3, C5, C6 and C7, plus the M1 leftovers. C4 and G1–G5 are folded into the plan and ADR 0002, and will be implemented in M2/M3.
+
+## 6. Final status (M7, 2026-12-06)
+| # | Milestone | Status | Commit | Feature doc |
+|---|---|---|---|---|
+| M1 | Scaffold | Done | `36cca0a` and earlier | [architecture.md](architecture.md) |
+| M2 | Sample data, ingestion | Done | `36cca0a` | [ingestion](features/ingestion.md), [sample-data](features/sample-data.md) |
+| M3 | Rule engine | Done | `159c15b` | [rule-engine](features/rule-engine.md) |
+| M4 | Findings workflow, summary | Done | `3d2a276` | [findings-workflow](features/findings-workflow.md) |
+| M5 | Remediation | Done | `758adfd` | [remediation](features/remediation.md) |
+| M6 | Dashboard | Done | `53a3d4d` | [dashboard](features/dashboard.md) |
+| M7 | Quality gates, docs sweep | Done | this commit | [quality-gates](features/quality-gates.md) |
+
+Known limitations carried forward: [risks.md §C](risks.md) (R8, R9, R11), no database migrations yet (D11), SQLite sums in floating point (findings-workflow §5).

@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from pydantic_settings import (
@@ -40,6 +41,13 @@ class RetrySettings(_Group):
     backoff_max_s: float = Field(gt=0)
 
 
+class DashboardLoggingSettings(_Group):
+    """Dashboard log level and renderer."""
+
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+    format: Literal["console", "json"]
+
+
 class DashboardSettings(BaseSettings):
     """Root dashboard settings."""
 
@@ -60,6 +68,7 @@ class DashboardSettings(BaseSettings):
     actor_header: str
     actor: str = Field(pattern=r"^[A-Za-z0-9._@ -]{1,128}$")
     page_size: int = Field(gt=0, le=200)
+    logging: DashboardLoggingSettings
     timeout: TimeoutSettings
     retry: RetrySettings
 

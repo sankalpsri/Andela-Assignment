@@ -1,0 +1,31 @@
+# Optional git hooks: `python -m uv run --with pre-commit pre-commit install`.
+# Every hook runs the project's own pinned tools through uv (no separate hook environments).
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff lint
+        entry: python -m uv run ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: python -m uv run ruff format
+        language: system
+        types: [python]
+      - id: mypy
+        name: mypy (strict)
+        entry: python -m uv run mypy app scripts dashboard tests
+        language: system
+        pass_filenames: false
+        types: [python]
+      - id: bandit
+        name: bandit
+        entry: python -m uv run bandit -q -c pyproject.toml -r app scripts dashboard
+        language: system
+        pass_filenames: false
+        types: [python]
+      - id: detect-secrets
+        name: detect-secrets
+        entry: python -m uv run detect-secrets-hook --baseline .secrets.baseline --exclude-files "(^|/)sample_data/|uv\.lock$"
+        language: system

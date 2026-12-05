@@ -25,6 +25,7 @@ postgres = [
 [dependency-groups]
 dev = [
     "bandit>=1.9.4",
+    "detect-secrets>=1.5.0",
     "mypy>=2.4.1",
     "pip-audit>=2.10.1",
     "pytest>=9.2.0",
@@ -47,14 +48,18 @@ target-version = "py313"
 extend-exclude = ["sample_data"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "N", "S", "C4", "C90", "SIM", "RET", "PTH", "RUF"]
-ignore = ["RUF001", "RUF002", "RUF003"]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S", "C4", "C90", "SIM", "RET", "PTH", "RUF", "D", "T20"]
+# D105/D107: magic methods and __init__ are covered by the class docstring.
+ignore = ["RUF001", "RUF002", "RUF003", "D105", "D107"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S105", "S106", "D"]
 "scripts/**" = ["T201"]
 
 [tool.ruff.lint.isort]
@@ -73,10 +78,12 @@ module = ["tests.*"]
 disallow_untyped_decorators = false
 
 [tool.coverage.run]
-source = ["app"]
+source = ["app", "dashboard", "scripts"]
 branch = true
 
 [tool.coverage.report]
+# AGENTS §14 asks for ≥ 80 % on app/core; the whole code base is held to 95 % (it is at ~99 %).
+fail_under = 95
 show_missing = true
 skip_covered = true
 

@@ -28,6 +28,7 @@ class RedactSensitiveValues:
         self._mask = mask
 
     def __call__(self, _logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
+        """Return the event with values under sensitive keys masked."""
         return {key: self._redact(key, value) for key, value in event_dict.items()}
 
     def _is_sensitive(self, key: str) -> bool:

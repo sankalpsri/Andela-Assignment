@@ -6,7 +6,7 @@
 
 **Brief:** ingest AWS and Azure **billing exports** (CSV/JSON), find **orphaned resources**, and **generate** the CLI commands and API logic that decommission them. Nothing is executed against a real cloud.
 
-The repo holds only `AGENTS.md`, `doc/`, `prompts.md` and `.timer_start`, so all code is new. It must follow [AGENTS.md](AGENTS.md): SOLID, no GOD classes, registries and strategies instead of if/else, nothing hardcoded, structured logging, exceptions handled by layer, a pre-implementation assessment per feature, and `doc/` kept current.
+The repo holds only `AGENTS.md`, `doc/`, `prompts.md` and `.timer_start`, so all code is new. It must follow [AGENTS.md](../AGENTS.md): SOLID, no GOD classes, registries and strategies instead of if/else, nothing hardcoded, structured logging, exceptions handled by layer, a pre-implementation assessment per feature, and `doc/` kept current.
 
 **User decisions:**
 - **Inputs:** billing exports are required. Inventory and metrics uploads are optional and raise a finding's confidence to `high`.

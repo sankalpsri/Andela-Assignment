@@ -21,6 +21,8 @@ class PlantedResource:
 
 @dataclass(frozen=True)
 class MetricRow:
+    """One row of the generic metrics file."""
+
     provider: str
     resource_id: str
     avg_cpu_pct: float
@@ -46,6 +48,7 @@ class BillingPeriod:
 
     @property
     def start_date(self) -> date:
+        """First day of the period."""
         return self.end_date - timedelta(days=self.days - 1)
 
     def last_days(self, count: int) -> list[date]:
@@ -55,6 +58,7 @@ class BillingPeriod:
         return [first + timedelta(days=offset) for offset in range(span)]
 
     def all_days(self) -> list[date]:
+        """Every day of the period, oldest first."""
         return self.last_days(self.days)
 
     def created_before_start(self, rng: random.Random, days_range: tuple[int, int]) -> datetime:

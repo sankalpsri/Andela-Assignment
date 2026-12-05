@@ -12,6 +12,8 @@ from app.schemas.base import CreateModel, ReadModel
 
 
 class LineItemCreate(CreateModel):
+    """Normalized billing line item to store."""
+
     upload_id: int = Field(gt=0)
     provider: Provider
     resource_id: str = Field(min_length=1, max_length=RESOURCE_ID_LEN)
@@ -29,6 +31,8 @@ class LineItemCreate(CreateModel):
 
 
 class LineItemRead(ReadModel):
+    """Billing line item as returned by the API."""
+
     id: int
     upload_id: int
     provider: Provider

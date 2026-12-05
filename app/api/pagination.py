@@ -12,6 +12,8 @@ from app.core.errors import ValidationError
 
 @dataclass(frozen=True)
 class PageParams:
+    """Validated `limit` and `offset` query parameters (limit capped by configuration)."""
+
     limit: int
     offset: int
 

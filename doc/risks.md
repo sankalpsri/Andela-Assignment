@@ -33,8 +33,8 @@ These risks and ambiguities come from reviewing [PROJECT_PLAN.md](PROJECT_PLAN.m
 | R5 | `old_snapshot` from billing alone can't be older than the export window: a 30-day export never shows a 90-day-old snapshot. | First-seen is computed across **all** uploads, so history builds up. Without inventory, the rule needs at least `max_age_days` of export history, and the docs say so. | Resolved |
 | R6 | Re-exported or month-to-date CUR files overlap but have different hashes, so line items get double counted. | Upsert line items on a natural key `(provider, resource_id, usage_type, charge_period_start)` so the latest upload wins. The file-hash guard stays for exact duplicates. | **Approved** (2026-12-05) |
 | R7 | CUR includes `lineItem/ResourceId` only if "include resource IDs" was enabled. Tax, credit, refund and RI-fee rows have no resource. | Rows without a resource ID, and line-item types outside a configured allow-list (`Usage`, `DiscountedUsage`, `SavingsPlanCoveredUsage`), are skipped and counted in the upload report. | Resolved |
-| R8 | Savings-plan and RI-covered usage shows unblended cost of about 0, which **understates savings**. Azure Actual and Amortized exports differ the same way. | The cost column priority is configured per schema (e.g. `lineItem/UnblendedCost`, falling back to `pricing/publicOnDemandCost` when covered). The column used is recorded in the evidence. | Resolved |
-| R9 | Billing granularity: monthly-granularity CUR breaks the "active days" and "hours per day" metrics. | Reject monthly-granularity files with a clear `ValidationError`. Hourly and daily are supported. | Resolved |
+| R8 | Savings-plan and RI-covered usage shows unblended cost of about 0, which **understates savings**. Azure Actual and Amortized exports differ the same way. | The cost column priority is configured per schema (e.g. `lineItem/UnblendedCost`, falling back to `pricing/publicOnDemandCost` when covered). The column used is recorded in the evidence. | Accepted (M7) |
+| R9 | Billing granularity: monthly-granularity CUR breaks the "active days" and "hours per day" metrics. | Reject monthly-granularity files with a clear `ValidationError`. Hourly and daily are supported. | Accepted (M7) |
 | R10 | Mixed currencies across uploads would make KPI sums meaningless. | KPIs are grouped per currency. The dashboard shows the main currency and warns when there is more than one. | Resolved |
 | R11 | Real exports can be GBs, gzip-compressed or Parquet. | Streamed CSV/JSON plus `.gz` up to `INGESTION__MAX_UPLOAD_MB`. Parquet is out of MVP scope and documented. | Accepted |
 | R12 | `audit_events` has no `actor`, so it's unknown *who* approved a destructive script. | Add an `actor` column, filled from an `X-Actor` header (the dashboard sends the configured user name). This is a data-model change. | **Approved** (2026-12-05) |
@@ -42,3 +42,13 @@ These risks and ambiguities come from reviewing [PROJECT_PLAN.md](PROJECT_PLAN.m
 | R14 | SQLite write locking with uvicorn workers plus Streamlit. | Run a single uvicorn worker and enable WAL mode through an engine event. Postgres via `DATABASE_URL` for scale. | Resolved |
 | R15 | Remediation commands are built from untrusted file content, so command injection is possible. | Validate IDs against regexes per kind and `shlex.quote` every argument; a failing ID is rejected and logged (already in the plan). Covered by a regression test. | Resolved |
 | R16 | Scope and time: 0h 46m was spent before M1, and M2 (ingestion) is the biggest risk to the schedule. | Prioritise AWS CUR CSV and Azure CSV first. JSON variants follow if on schedule, and the generic mapper keeps them cheap. | Resolved |
+
+## C. Status check at M7 (2026-12-06)
+The docs sweep compared each "Resolved" row with the code. Corrections:
+
+| ID | What the row said | What is built | Status now |
+|---|---|---|---|
+| R8 | Cost falls back to `pricing/publicOnDemandCost` for covered usage | Field paths are candidate lists tried in order, so a fallback can be added in `config/ingestion_schemas.yaml`, but the default maps only `lineItem/UnblendedCost`, and a candidate is used only when the previous one is **missing**, not when it is 0. Savings for Savings Plan / RI-covered resources are understated. | Accepted (MVP limitation) |
+| R9 | Monthly-granularity CUR is rejected | Not implemented. A monthly file ingests, but "active days" and "hours per day" are wrong for it, so the idle-VM and unattached-disk billing heuristics can mis-fire. Use daily or hourly exports. | Accepted (MVP limitation) |
+| R10 | The dashboard shows the main currency and warns about others | The API and dashboard show **one section per currency** and never add currencies together, which avoids the problem without a warning. | Resolved |
+| R11 | `.gz` is supported | Only plain `.csv` and `.json` are accepted (ingestion doc, out of scope). | Accepted (MVP limitation) |
