@@ -62,9 +62,13 @@
 ## 3. Realism notes (things the normalizers and rules must handle)
 - **N1:** usage types in AWS regions other than us-east-1 carry a region prefix (`EU-EBS:VolumeUsage.gp3`, `EU-PublicIPv4:IdleAddress`). The prefix map is in config, and rules must match with an optional prefix.
 - **N2:** Azure cost exports use **lower-cased** ARM IDs, while `az disk list` and the metrics keep the original casing (`resourceGroups/RG-APP-IDLE-01`). Joins must be case-insensitive. `expected_findings.json` uses the lower-cased form.
-- **N3:** the requested Azure billing columns (`ResourceId`, `MeterCategory`, `ResourceGroup`, `ResourceLocation`, `Date`, `CostInBillingCurrency`) contain no association signal for public IPs. The planted IP is therefore detectable by billing alone **only** through a resource-group heuristic: a public IP in a resource group with no billed VM. This refines the rule in PROJECT_PLAN §5 ("billed with no bandwidth"), whose signal isn't present in these columns. It is to be confirmed in M3.
+- **N3 (decided 2026-12-05, C4: resource-group rule):** the requested Azure billing columns (`ResourceId`, `MeterCategory`, `ResourceGroup`, `ResourceLocation`, `Date`, `CostInBillingCurrency`) contain no association signal for public IPs. The planted IP is therefore detectable by billing alone **only** through a resource-group heuristic: a public IP in a resource group with no billed VM. This refines the rule in PROJECT_PLAN §5 ("billed with no bandwidth"), whose signal isn't present in these columns. It is to be confirmed in M3.
 - **N4:** snapshots appear in CUR as ARNs (`arn:aws:ec2:<region>:<account>:snapshot/snap-…`). Public IPv4 charges use product code `AmazonVPC` and allocation IDs (`eipalloc-…`).
 - **N5:** Azure `Date` is `MM/DD/YYYY`. AWS `UsageStartDate` is ISO-8601 UTC.
+- **N7 (extended 2026-12-05, C3/C5):** billing files carry extra real-world columns.
+  - AWS: `lineItem/UsageAmount`, `lineItem/CurrencyCode` and `lineItem/LineItemType`, plus one account-level **Tax** line per month with an empty `ResourceId`. Ingestion must skip non-usage lines (R7).
+  - Azure: `MeterSubCategory`, `Quantity` and `BillingCurrency`.
+  - JSON billing: `aws_billing.json` is an array of CUR records with the same keys and string values as the CSV. `azure_billing.json` follows the Usage Details REST API shape (`{"value": [{"id", "name", "type", "kind", "properties": {...}}]}`) with camelCase properties, numeric cost and quantity, and ISO dates.
 - **N6:** `describe-volumes` covers volumes only, and `az disk list` covers disks only. There is no inventory for IPs, instances or snapshots, so those rules rely on billing signals and metrics.
 
 ## 4. Usage
@@ -77,3 +81,4 @@ python -m uv run python scripts/generate_samples.py --output C:\temp\samples
 | Date | Change |
 |---|---|
 | 2026-12-05 | Initial generator (M2, part 1). |
+| 2026-12-05 | Extra billing columns, AWS Tax lines, JSON billing files (C3, C5). |

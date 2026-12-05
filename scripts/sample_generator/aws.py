@@ -8,7 +8,16 @@ from decimal import Decimal
 from typing import Any
 
 from sample_generator.config import AwsConfig, AwsInstanceSpec, SnapshotSpec
-from sample_generator.model import BillingPeriod, IdFactory, MetricRow, PlantedResource, ProviderScenario, money
+from sample_generator.model import (
+    BillingPeriod,
+    Charge,
+    IdFactory,
+    MetricRow,
+    PlantedResource,
+    ProviderScenario,
+    money,
+    quantity,
+)
 
 PROVIDER = "aws"
 HOURS_PER_DAY = 24
@@ -20,7 +29,23 @@ COL_PRODUCT_CODE = "lineItem/ProductCode"
 COL_USAGE_START = "lineItem/UsageStartDate"
 COL_COST = "lineItem/UnblendedCost"
 COL_REGION = "product/region"
-CUR_COLUMNS = [COL_RESOURCE_ID, COL_USAGE_TYPE, COL_PRODUCT_CODE, COL_USAGE_START, COL_COST, COL_REGION]
+COL_USAGE_AMOUNT = "lineItem/UsageAmount"
+COL_CURRENCY = "lineItem/CurrencyCode"
+COL_LINE_ITEM_TYPE = "lineItem/LineItemType"
+CUR_COLUMNS = [
+    COL_RESOURCE_ID,
+    COL_USAGE_TYPE,
+    COL_PRODUCT_CODE,
+    COL_USAGE_START,
+    COL_COST,
+    COL_REGION,
+    COL_USAGE_AMOUNT,
+    COL_CURRENCY,
+    COL_LINE_ITEM_TYPE,
+]
+USAGE_LINE = "Usage"
+TAX_LINE = "Tax"
+TAX_PRODUCT = "AWS"
 
 # Default provisioned IOPS per volume type, as describe-volumes reports them (type without IOPS -> omitted).
 _IOPS_BY_TYPE: dict[str, Callable[[int], int]] = {
@@ -58,6 +83,7 @@ class AwsScenarioBuilder:
         self._add_snapshots("old_snapshot", self._cfg.snapshots.old)
         self._add_snapshots("young_snapshot", self._cfg.snapshots.young)
         self._add_s3_buckets()
+        self._add_monthly_tax()
         self._out.billing_rows.sort(key=lambda row: (row[COL_USAGE_START], row[COL_RESOURCE_ID]))
         self._out.inventory = {"Volumes": self._volumes}
         return self._out
@@ -73,7 +99,7 @@ class AwsScenarioBuilder:
                 region,
                 "AmazonEC2",
                 f"BoxUsage:{spec.instance_type}",
-                hourly * HOURS_PER_DAY,
+                Charge(hourly * HOURS_PER_DAY, Decimal(HOURS_PER_DAY)),
                 self._period.all_days(),
             )
             cpu = round(self._rng.uniform(*spec.cpu_pct_range), 2)
@@ -98,7 +124,7 @@ class AwsScenarioBuilder:
                     region,
                     "AmazonEC2",
                     "DataTransfer-Out-Bytes",
-                    gigabytes * self._cfg.prices.data_transfer_out_gb,
+                    Charge(gigabytes * self._cfg.prices.data_transfer_out_gb, gigabytes),
                     day,
                 )
 
@@ -117,7 +143,8 @@ class AwsScenarioBuilder:
     def _add_volume(self, role: str, region: str, volume_type: str, size_gb: int, attached_to: str | None) -> None:
         volume_id = self._ids.aws("vol")
         self._plant(role, volume_id, region)
-        daily = Decimal(size_gb) * self._cfg.prices.ebs_gb_month[volume_type] / self._days_per_month
+        gb_months = Decimal(size_gb) / self._days_per_month
+        daily = Charge(gb_months * self._cfg.prices.ebs_gb_month[volume_type], gb_months)
         self._bill_daily(
             volume_id, region, "AmazonEC2", f"EBS:VolumeUsage.{volume_type}", daily, self._period.all_days()
         )
@@ -168,7 +195,7 @@ class AwsScenarioBuilder:
             region,
             "AmazonVPC",
             usage_type,
-            self._cfg.prices.public_ipv4_hour * HOURS_PER_DAY,
+            Charge(self._cfg.prices.public_ipv4_hour * HOURS_PER_DAY, Decimal(HOURS_PER_DAY)),
             self._period.all_days(),
         )
 
@@ -177,8 +204,8 @@ class AwsScenarioBuilder:
             region = next(self._regions)
             snapshot_arn = f"arn:aws:ec2:{region}:{self._cfg.account_id}:snapshot/{self._ids.aws('snap')}"
             self._plant(role, snapshot_arn, region)
-            size = Decimal(self._rng.randint(*spec.size_gb_range))
-            daily = size * self._cfg.prices.snapshot_gb_month / self._days_per_month
+            gb_months = Decimal(self._rng.randint(*spec.size_gb_range)) / self._days_per_month
+            daily = Charge(gb_months * self._cfg.prices.snapshot_gb_month, gb_months)
             self._bill_daily(
                 snapshot_arn, region, "AmazonEC2", "EBS:SnapshotUsage", daily, self._period.last_days(billed_days)
             )
@@ -188,28 +215,52 @@ class AwsScenarioBuilder:
         for index in range(spec.count):
             bucket, region = f"sample-logs-bucket-{index + 1:02d}", next(self._regions)
             self._plant("s3_bucket", bucket, region)
-            size_gb = Decimal(self._rng.randint(*spec.size_gb_range))
-            daily = size_gb * self._cfg.prices.s3_gb_month / self._days_per_month
+            gb_months = Decimal(self._rng.randint(*spec.size_gb_range)) / self._days_per_month
+            daily = Charge(gb_months * self._cfg.prices.s3_gb_month, gb_months)
             self._bill_daily(bucket, region, "AmazonS3", "TimedStorage-ByteHrs", daily, self._period.all_days())
 
     # --- helpers -------------------------------------------------------------------------------
     def _plant(self, role: str, resource_id: str, region: str) -> None:
         self._out.planted.append(PlantedResource(PROVIDER, role, resource_id, region))
 
+    def _add_monthly_tax(self) -> None:
+        """One account-level Tax line per month (no resource ID): ingestion must skip non-usage lines (R7)."""
+        usage_by_month: dict[date, Decimal] = {}
+        for row in self._out.billing_rows:
+            month = date.fromisoformat(row[COL_USAGE_START][:10]).replace(day=1)
+            usage_by_month[month] = usage_by_month.get(month, Decimal(0)) + Decimal(row[COL_COST])
+        for month, usage_cost in sorted(usage_by_month.items()):
+            self._out.billing_rows.append(
+                {
+                    COL_RESOURCE_ID: "",
+                    COL_USAGE_TYPE: "",
+                    COL_PRODUCT_CODE: TAX_PRODUCT,
+                    COL_USAGE_START: f"{month.isoformat()}T00:00:00Z",
+                    COL_COST: money(usage_cost * self._cfg.tax_rate),
+                    COL_REGION: "",
+                    COL_USAGE_AMOUNT: quantity(Decimal(0)),
+                    COL_CURRENCY: self._cfg.currency,
+                    COL_LINE_ITEM_TYPE: TAX_LINE,
+                }
+            )
+
     def _bill_daily(
-        self, resource_id: str, region: str, product: str, usage: str, daily_cost: Decimal, days: list[date]
+        self, resource_id: str, region: str, product: str, usage: str, daily: Charge, days: list[date]
     ) -> None:
         for day in days:
-            self._bill(resource_id, region, product, usage, daily_cost, day)
+            self._bill(resource_id, region, product, usage, daily, day)
 
-    def _bill(self, resource_id: str, region: str, product: str, usage: str, cost: Decimal, day: date) -> None:
+    def _bill(self, resource_id: str, region: str, product: str, usage: str, charge: Charge, day: date) -> None:
         self._out.billing_rows.append(
             {
                 COL_RESOURCE_ID: resource_id,
                 COL_USAGE_TYPE: f"{self._cfg.usage_type_prefix[region]}{usage}",
                 COL_PRODUCT_CODE: product,
                 COL_USAGE_START: f"{day.isoformat()}T00:00:00Z",
-                COL_COST: money(cost),
+                COL_COST: money(charge.cost),
                 COL_REGION: region,
+                COL_USAGE_AMOUNT: quantity(charge.amount),
+                COL_CURRENCY: self._cfg.currency,
+                COL_LINE_ITEM_TYPE: USAGE_LINE,
             }
         )

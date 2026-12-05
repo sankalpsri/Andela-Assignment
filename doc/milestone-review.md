@@ -37,6 +37,9 @@ This compares [PROJECT_PLAN.md](PROJECT_PLAN.md) §12 against the repo at commit
 | G6 | **API authentication** (`X-API-Key`, plan §8) | Not started. Keep it in M4. |
 | G7 | **No `.env` support check for Postgres** | Only the DDL compile is tested. It is acceptable for the MVP to note this in the README. |
 
+## 5. Status after Turn 10
+Done: C1 (design), C2, C3, C5, C6 and C7, plus the M1 leftovers. C4 and G1–G5 are folded into the plan and ADR 0002, and will be implemented in M2/M3.
+
 ## 4. Decisions (user, 2026-12-05)
 | Item | Decision | Work it creates |
 |---|---|---|

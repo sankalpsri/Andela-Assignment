@@ -63,9 +63,23 @@ class BillingPeriod:
         return datetime.combine(self.start_date, time(), tzinfo=UTC) - offset
 
 
+@dataclass(frozen=True)
+class Charge:
+    """Cost and usage quantity of one billing line."""
+
+    cost: Decimal
+    amount: Decimal
+
+
 def money(value: Decimal) -> str:
     """Format a cost with 10 decimal places."""
     return str(value.quantize(COST_QUANTUM))
+
+
+def quantity(value: Decimal) -> str:
+    """Format a usage quantity with 10 decimal places, trailing zeros removed."""
+    text = f"{value.quantize(COST_QUANTUM):f}".rstrip("0").rstrip(".")
+    return text or "0"
 
 
 class IdFactory:

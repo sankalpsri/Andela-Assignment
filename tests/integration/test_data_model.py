@@ -165,3 +165,11 @@ def test_failed_unit_of_work_is_rolled_back(database: Database) -> None:
         session.add(Metric(provider=Provider.AWS, resource_id="i-1", avg_cpu_pct=150.0, period_days=7))
     with database.session_scope() as session:
         assert session.scalars(select(Metric)).all() == []
+
+
+def test_mixed_provider_upload_has_no_provider(database: Database) -> None:
+    with database.session_scope() as session:
+        session.add(Upload(provider=None, kind=UploadKind.METRICS, filename="metrics.csv", file_sha256="c" * 64))
+    with database.session_scope() as session:
+        stored = UploadRead.model_validate(session.scalars(select(Upload)).one())
+    assert stored.provider is None and stored.kind is UploadKind.METRICS

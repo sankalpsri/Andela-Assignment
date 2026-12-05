@@ -18,7 +18,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `config/defaults.yaml` as the settings source (no defaults in code).
 - Dev tooling configured in `pyproject.toml`: ruff, mypy (strict), pytest-cov, bandit, pip-audit.
 - ADR 0002 (inputs, confidence model, generate-only remediation).
+- Sample data: extra billing columns (AWS usage amount, currency, line-item type and monthly Tax lines; Azure meter sub-category, quantity, billing currency), plus `aws_billing.json` and `azure_billing.json` (Usage Details API shape).
 ### Changed
+- `uploads.provider` is optional for mixed-provider inventory and metrics files. It is still required for billing (C2).
 - AGENTS.md, architecture.md, configuration.md, PROJECT_PLAN.md and ADR 0001 aligned with the approved `app/` layout, a bare `DATABASE_URL` and the milestone-review decisions.
 - `.gitattributes` forces LF line endings (CRLF only for Windows scripts), so committed sample files match the generator's output byte for byte on every OS.
 - Plan revised with the approved risks R1 (disk heuristic only for IO-metered types), R4b (VM terminate/delete step commented out, high confidence only), R6 (line-item upsert on a natural key) and R12 (`actor` on audit events).

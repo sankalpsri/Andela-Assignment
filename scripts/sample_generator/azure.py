@@ -7,12 +7,23 @@ Azure IDs case-insensitively. Expected findings use the lower-cased (billing) fo
 
 import itertools
 import random
-from datetime import date
+import uuid
+from dataclasses import dataclass
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
 from sample_generator.config import AzureConfig, AzureVmSpec
-from sample_generator.model import BillingPeriod, IdFactory, MetricRow, PlantedResource, ProviderScenario, money
+from sample_generator.model import (
+    BillingPeriod,
+    Charge,
+    IdFactory,
+    MetricRow,
+    PlantedResource,
+    ProviderScenario,
+    money,
+    quantity,
+)
 
 PROVIDER = "azure"
 HOURS_PER_DAY = 24
@@ -26,8 +37,65 @@ COL_RESOURCE_GROUP = "ResourceGroup"
 COL_LOCATION = "ResourceLocation"
 COL_DATE = "Date"
 COL_COST = "CostInBillingCurrency"
-COST_COLUMNS = [COL_RESOURCE_ID, COL_METER_CATEGORY, COL_RESOURCE_GROUP, COL_LOCATION, COL_DATE, COL_COST]
+COL_METER_SUB_CATEGORY = "MeterSubCategory"
+COL_QUANTITY = "Quantity"
+COL_CURRENCY = "BillingCurrency"
+COST_COLUMNS = [
+    COL_RESOURCE_ID,
+    COL_METER_CATEGORY,
+    COL_RESOURCE_GROUP,
+    COL_LOCATION,
+    COL_DATE,
+    COL_COST,
+    COL_METER_SUB_CATEGORY,
+    COL_QUANTITY,
+    COL_CURRENCY,
+]
 DATE_FORMAT = "%m/%d/%Y"  # cost-details exports use US dates
+USAGE_DETAILS_TYPE = "Microsoft.Consumption/usageDetails"
+# Cost-details CSV column -> Usage Details API (JSON) property name.
+_JSON_PROPERTY = {
+    COL_RESOURCE_ID: "resourceId",
+    COL_METER_CATEGORY: "meterCategory",
+    COL_METER_SUB_CATEGORY: "meterSubCategory",
+    COL_RESOURCE_GROUP: "resourceGroup",
+    COL_LOCATION: "resourceLocation",
+    COL_CURRENCY: "billingCurrency",
+}
+_JSON_NUMBER_PROPERTY = {COL_COST: "costInBillingCurrency", COL_QUANTITY: "quantity"}
+
+
+@dataclass(frozen=True)
+class Meter:
+    """Config keys for MeterCategory and MeterSubCategory."""
+
+    category_key: str
+    sub_category_key: str
+
+
+def usage_details_document(rows: list[dict[str, str]], subscription_id: str) -> dict[str, Any]:
+    """Render cost-details rows in the Usage Details REST API shape (`{"value": [...]}`).
+
+    Record IDs are UUIDv5 of the row content, so the document is deterministic.
+    """
+    return {"value": [_usage_detail(row, subscription_id) for row in rows]}
+
+
+def _usage_detail(row: dict[str, str], subscription_id: str) -> dict[str, Any]:
+    day = datetime.strptime(row[COL_DATE], DATE_FORMAT)
+    name = str(uuid.uuid5(uuid.NAMESPACE_URL, "|".join(row.values())))
+    properties: dict[str, Any] = {prop: row[col] for col, prop in _JSON_PROPERTY.items()}
+    properties.update({prop: float(row[col]) for col, prop in _JSON_NUMBER_PROPERTY.items()})
+    properties["date"] = f"{day.date().isoformat()}T00:00:00.0000000Z"
+    billing_period = f"{day:%Y%m}"
+    return {
+        "id": f"/subscriptions/{subscription_id}/providers/Microsoft.Billing/billingPeriods/{billing_period}"
+        f"/providers/{USAGE_DETAILS_TYPE}/{name}",
+        "name": name,
+        "type": USAGE_DETAILS_TYPE,
+        "kind": "legacy",
+        "properties": properties,
+    }
 
 
 class AzureScenarioBuilder:
@@ -63,7 +131,10 @@ class AzureScenarioBuilder:
             group = f"rg-app-{label}-{index + 1:02d}"
             vm_id = self._arm_id(group, VM_TYPE, name)
             self._plant(role, vm_id, region)
-            self._bill_daily(vm_id, "vm", group, region, self._cfg.prices.vm_hour[spec.size] * HOURS_PER_DAY)
+            hours = Decimal(HOURS_PER_DAY)
+            self._bill_daily(
+                vm_id, Meter("vm", spec.size), group, region, Charge(self._cfg.prices.vm_hour[spec.size] * hours, hours)
+            )
             cpu = round(self._rng.uniform(*spec.cpu_pct_range), 2)
             self._out.metrics.append(MetricRow(PROVIDER, vm_id, cpu, self._metrics_period_days))
             os_disk = f"{name}_OsDisk_1_{self._rng.getrandbits(128):032x}"
@@ -97,7 +168,9 @@ class AzureScenarioBuilder:
     ) -> None:
         disk_id = self._arm_id(group, DISK_TYPE, name)
         self._plant(role, disk_id, region)
-        self._bill_daily(disk_id, "disk", group, region, self._cfg.prices.disk_month[sku] / self._days_per_month)
+        months = Decimal(1) / self._days_per_month
+        daily = Charge(self._cfg.prices.disk_month[sku] * months, months)
+        self._bill_daily(disk_id, Meter("disk", sku), group, region, daily)
         created = self._period.created_before_start(self._rng, self._cfg.created_days_before_period_range)
         self._disks.append(
             {
@@ -127,7 +200,9 @@ class AzureScenarioBuilder:
     def _add_public_ip(self, role: str, group: str, region: str, name: str) -> None:
         ip_id = self._arm_id(group, PUBLIC_IP_TYPE, name)
         self._plant(role, ip_id, region)
-        self._bill_daily(ip_id, "public_ip", group, region, self._cfg.prices.public_ip_hour * HOURS_PER_DAY)
+        hours = Decimal(HOURS_PER_DAY)
+        daily = Charge(self._cfg.prices.public_ip_hour * hours, hours)
+        self._bill_daily(ip_id, Meter("public_ip", "public_ip"), group, region, daily)
 
     # --- helpers -------------------------------------------------------------------------------
     def _arm_id(self, group: str, resource_type: str, name: str) -> str:
@@ -138,18 +213,21 @@ class AzureScenarioBuilder:
     def _plant(self, role: str, arm_id: str, region: str) -> None:
         self._out.planted.append(PlantedResource(PROVIDER, role, arm_id.lower(), region))
 
-    def _bill_daily(self, arm_id: str, meter_key: str, group: str, region: str, daily_cost: Decimal) -> None:
+    def _bill_daily(self, arm_id: str, meter: Meter, group: str, region: str, daily: Charge) -> None:
         for day in self._period.all_days():
-            self._bill(arm_id, meter_key, group, region, daily_cost, day)
+            self._bill(arm_id, meter, group, region, daily, day)
 
-    def _bill(self, arm_id: str, meter_key: str, group: str, region: str, cost: Decimal, day: date) -> None:
+    def _bill(self, arm_id: str, meter: Meter, group: str, region: str, charge: Charge, day: date) -> None:
         self._out.billing_rows.append(
             {
                 COL_RESOURCE_ID: arm_id.lower(),
-                COL_METER_CATEGORY: self._cfg.meter_category[meter_key],
+                COL_METER_CATEGORY: self._cfg.meter_category[meter.category_key],
                 COL_RESOURCE_GROUP: group,
                 COL_LOCATION: region,
                 COL_DATE: day.strftime(DATE_FORMAT),
-                COL_COST: money(cost),
+                COL_COST: money(charge.cost),
+                COL_METER_SUB_CATEGORY: self._cfg.meter_sub_category[meter.sub_category_key],
+                COL_QUANTITY: quantity(charge.amount),
+                COL_CURRENCY: self._cfg.currency,
             }
         )

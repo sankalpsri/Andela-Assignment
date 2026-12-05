@@ -21,6 +21,11 @@ class UploadKind(StrEnum):
     METRICS = "metrics"
 
 
+# Upload kinds whose files belong to exactly one provider. Inventory and metrics files may mix
+# providers; their provider is read per row (milestone review C2, ADR 0002).
+PROVIDER_REQUIRED_KINDS: frozenset[UploadKind] = frozenset({UploadKind.BILLING})
+
+
 class Confidence(StrEnum):
     """How strongly a finding is supported: confirmed by inventory/metrics/explicit signal, or heuristic."""
 

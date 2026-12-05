@@ -20,7 +20,9 @@ EXPECTED_FINDINGS = {
 }
 OUTPUT_FILES = {
     "aws_billing.csv",
+    "aws_billing.json",
     "azure_billing.csv",
+    "azure_billing.json",
     "aws_inventory.json",
     "azure_inventory.json",
     "metrics.csv",
@@ -73,3 +75,26 @@ def test_uses_only_placeholder_account_ids(output: Path) -> None:
     azure = (output / "azure_billing.csv").read_text(encoding="utf-8")
     assert ":123456789012:" in text and text.count("arn:aws:ec2:") == text.count(":123456789012:")
     assert all("/subscriptions/00000000-0000-0000-0000-000000000000/" in line for line in azure.splitlines()[1:])
+
+
+def test_billing_has_extended_columns_and_tax_lines(output: Path) -> None:
+    aws_header = (output / "aws_billing.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
+    azure_header = (output / "azure_billing.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
+    assert {"lineItem/UsageAmount", "lineItem/CurrencyCode", "lineItem/LineItemType"} <= set(aws_header)
+    assert {"MeterSubCategory", "Quantity", "BillingCurrency"} <= set(azure_header)
+    aws_rows = json.loads((output / "aws_billing.json").read_text(encoding="utf-8"))
+    tax = [row for row in aws_rows if row["lineItem/LineItemType"] == "Tax"]
+    assert len(tax) == 4 and all(row["lineItem/ResourceId"] == "" for row in tax)  # Aug-Nov
+
+
+def test_json_billing_matches_csv(output: Path) -> None:
+    aws_csv_rows = len((output / "aws_billing.csv").read_text(encoding="utf-8").splitlines()) - 1
+    azure_csv_rows = len((output / "azure_billing.csv").read_text(encoding="utf-8").splitlines()) - 1
+    azure_doc = json.loads((output / "azure_billing.json").read_text(encoding="utf-8"))
+    assert len(json.loads((output / "aws_billing.json").read_text(encoding="utf-8"))) == aws_csv_rows
+    assert len(azure_doc["value"]) == azure_csv_rows
+    first = azure_doc["value"][0]
+    assert first["type"] == "Microsoft.Consumption/usageDetails"
+    assert {"resourceId", "meterCategory", "meterSubCategory", "quantity", "costInBillingCurrency", "date"} <= set(
+        first["properties"]
+    )

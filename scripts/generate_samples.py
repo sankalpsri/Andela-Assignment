@@ -3,8 +3,9 @@
 Usage:
     python -m uv run python scripts/generate_samples.py [--config config/sample_data.yaml] [--output DIR]
 
-Writes (default sample_data/): aws_billing.csv, azure_billing.csv, aws_inventory.json,
-azure_inventory.json, metrics.csv, expected_findings.json. Prints a summary of what was planted.
+Writes (default sample_data/): aws_billing.csv/.json (legacy CUR records), azure_billing.csv (cost details)
+and azure_billing.json (Usage Details API shape), aws_inventory.json (describe-volumes),
+azure_inventory.json (az disk list), metrics.csv, expected_findings.json. Prints a summary of what was planted.
 """
 
 import argparse
@@ -16,8 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sample_generator.aws import CUR_COLUMNS, AwsScenarioBuilder
-from sample_generator.azure import COST_COLUMNS, AzureScenarioBuilder
+from sample_generator.aws import COL_LINE_ITEM_TYPE, CUR_COLUMNS, TAX_LINE, AwsScenarioBuilder
+from sample_generator.azure import COST_COLUMNS, AzureScenarioBuilder, usage_details_document
 from sample_generator.config import SampleConfig, load_config
 from sample_generator.expectations import build_expected_findings
 from sample_generator.model import BillingPeriod
@@ -34,6 +35,7 @@ class GenerationResult:
 
     expected: dict[str, Any]
     counts: dict[str, int]
+    tax_rows: int
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
@@ -58,16 +60,21 @@ def generate(cfg: SampleConfig, output_dir: Path) -> GenerationResult:
     counts = {
         "aws_billing.csv": write_csv(output_dir / "aws_billing.csv", CUR_COLUMNS, aws.billing_rows),
         "azure_billing.csv": write_csv(output_dir / "azure_billing.csv", COST_COLUMNS, azure.billing_rows),
+        "aws_billing.json": len(aws.billing_rows),
+        "azure_billing.json": len(azure.billing_rows),
         "metrics.csv": write_metrics(output_dir / "metrics.csv", [*aws.metrics, *azure.metrics]),
         "aws_inventory.json": len(aws.inventory["Volumes"]),
         "azure_inventory.json": len(azure.inventory),
     }
+    write_json(output_dir / "aws_billing.json", aws.billing_rows)
+    write_json(output_dir / "azure_billing.json", usage_details_document(azure.billing_rows, cfg.azure.subscription_id))
     write_json(output_dir / "aws_inventory.json", aws.inventory)
     write_json(output_dir / "azure_inventory.json", azure.inventory)
     expected = build_expected_findings(cfg, [*aws.planted, *azure.planted])
     write_json(output_dir / "expected_findings.json", expected)
     logger.info("samples_written dir=%s findings=%d", output_dir, len(expected["findings"]))
-    return GenerationResult(expected, counts)
+    tax_rows = sum(row[COL_LINE_ITEM_TYPE] == TAX_LINE for row in aws.billing_rows)
+    return GenerationResult(expected, counts, tax_rows)
 
 
 def _print_summary(result: GenerationResult, output_dir: Path) -> None:
@@ -76,8 +83,9 @@ def _print_summary(result: GenerationResult, output_dir: Path) -> None:
     print(f"Sample data written to {output_dir}  (seed={expected['seed']}, period={expected['period']})")
     print("\nFiles:")
     for name, count in result.counts.items():
-        print(f"  {name:<24} {count:>6} {'rows' if name.endswith('.csv') else 'records'}")
+        print(f"  {name:<24} {count:>6} {'rows' if 'billing' in name or name.endswith('.csv') else 'records'}")
     print("  expected_findings.json")
+    print(f"  (aws billing includes {result.tax_rows} account-level Tax lines that ingestion must skip)")
     print(f"\nPlanted findings ({len(findings)}):")
     by_rule = Counter((f["provider"], f["rule_id"], f["confidence"]) for f in findings)
     for (provider, rule, confidence), count in sorted(by_rule.items()):

@@ -76,6 +76,8 @@ class AwsPrices(_Strict):
 
 class AwsConfig(_Strict):
     account_id: str
+    currency: str
+    tax_rate: Decimal
     regions: list[str]
     usage_type_prefix: dict[str, str]
     prices: AwsPrices
@@ -124,6 +126,8 @@ class AzurePrices(_Strict):
 
 class AzureConfig(_Strict):
     subscription_id: str
+    currency: str
+    meter_sub_category: dict[str, str]
     regions: list[str]
     meter_category: dict[str, str]
     prices: AzurePrices

@@ -20,6 +20,8 @@ expectations:
 
 aws:
   account_id: "123456789012"            # AWS documentation example account
+  currency: USD
+  tax_rate: "0.08"                      # one account-level Tax line per month (no resource ID)
   regions: [us-east-1, eu-west-1]
   usage_type_prefix: {us-east-1: "", eu-west-1: "EU-"}
   prices:
@@ -44,6 +46,13 @@ aws:
 
 azure:
   subscription_id: "00000000-0000-0000-0000-000000000000"   # placeholder
+  currency: USD
+  meter_sub_category:   # keyed by VM size / disk SKU / "public_ip"
+    Standard_B2s: BS Series
+    Standard_D2s_v3: DSv3 Series
+    Premium_LRS: Premium SSD Managed Disks
+    StandardSSD_LRS: Standard SSD Managed Disks
+    public_ip: IP Addresses
   regions: [eastus, westeurope]
   meter_category: {vm: Virtual Machines, disk: Storage, public_ip: Virtual Network}
   prices:

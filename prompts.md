@@ -188,3 +188,13 @@ Check all the milestones. Identify the gaps or conflicts list them down and then
 - Drift & M1: "Fix now, before ingestion (Recommended)"
 
 **Outcome:** `doc/milestone-review.md` (status, 7 conflicts, 7 gaps, decisions). No code changes.
+
+---
+
+## Turn 10 — 2026-12-05T20:57:19Z UTC / 2026-12-06 02:27:19 IST — Elapsed: 2h 03m
+
+```
+Yes, start
+```
+
+**Outcome:** M1 completed (structlog + correlation ID + redaction, RFC 7807 errors, YAML-backed settings, core Protocols, bootstrap, ruff/mypy/pytest-cov/bandit/pip-audit); AGENTS.md/architecture/config/plan/ADR 0001 aligned, ADR 0002 added; `uploads.provider` optional for mixed files; samples extended (columns, Tax lines, JSON billing). 32 tests passing.

@@ -27,7 +27,7 @@ class Upload(Base):
     __tablename__ = "uploads"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    provider: Mapped[Provider] = mapped_column(enum_type(Provider))
+    provider: Mapped[Provider | None] = mapped_column(enum_type(Provider))  # None = mixed-provider file
     kind: Mapped[UploadKind] = mapped_column(enum_type(UploadKind))
     filename: Mapped[str] = mapped_column(String(LONG_LEN))
     row_count: Mapped[int] = mapped_column(default=0)
