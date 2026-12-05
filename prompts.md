@@ -172,3 +172,19 @@ Yes, add it
 ```
 
 **Outcome:** `.gitattributes` forcing LF (CRLF only for .ps1/.bat/.cmd); repo renormalized; fresh clone verified byte-identical to generator output.
+
+---
+
+## Turn 9 — 2026-12-05T20:52:47Z UTC / 2026-12-06 02:22:47 IST — Elapsed: 1h 58m
+
+```
+Check all the milestones. Identify the gaps or conflicts list them down and then ask me what to do?
+```
+
+**Answers — 2026-12-05T20:55:58Z UTC / 2026-12-06 02:25:58 IST — Elapsed: 2h 01m:**
+- Billing data: "Extend the samples (Recommended)"
+- Metrics file: "Allow mixed-provider uploads (Recommended)"
+- Azure IP rule: "Use the resource-group rule (Recommended)"
+- Drift & M1: "Fix now, before ingestion (Recommended)"
+
+**Outcome:** `doc/milestone-review.md` (status, 7 conflicts, 7 gaps, decisions). No code changes.
