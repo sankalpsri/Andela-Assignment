@@ -1,6 +1,5 @@
 """Engine/session lifecycle. Backend specifics are chosen from a dialect-profile map, not if/else."""
 
-import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -12,12 +11,13 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.config.logging import get_logger
 from app.config.settings import Settings
 from app.core.errors import PersistenceError
 from app.db import models  # noqa: F401  (registers tables on Base.metadata)
 from app.db.base import Base
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 SQLITE_MEMORY_DATABASES = frozenset({"", ":memory:"})
 
@@ -85,7 +85,7 @@ class Database:
         )
         profile.configure(self._engine, settings)
         self._session_factory = sessionmaker(bind=self._engine, expire_on_commit=False)
-        logger.info("database_engine_created backend=%s", url.get_backend_name())  # never log the URL
+        logger.info("database_engine_created", backend=url.get_backend_name())  # never log the URL
 
     @property
     def engine(self) -> Engine:
@@ -103,7 +103,7 @@ class Database:
         except SQLAlchemyError as exc:
             logger.exception("database_schema_creation_failed")
             raise PersistenceError("could not create database schema") from exc
-        logger.info("database_schema_ready tables=%d", len(Base.metadata.tables))
+        logger.info("database_schema_ready", tables=len(Base.metadata.tables))
 
     @contextmanager
     def session_scope(self) -> Iterator[Session]:

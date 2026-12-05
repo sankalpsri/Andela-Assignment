@@ -21,7 +21,6 @@ from app.db.base import Base
 from app.db.types import UTCDateTime, decimal_type, enum_type, json_type
 
 
-
 class Upload(Base):
     """One uploaded billing / inventory / metrics file."""
 
@@ -103,9 +102,7 @@ class Finding(Base):
     """A detected waste item produced by a rule."""
 
     __tablename__ = "findings"
-    __table_args__ = (
-        UniqueConstraint("rule_id", "provider", "resource_id"),
-    )
+    __table_args__ = (UniqueConstraint("rule_id", "provider", "resource_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     rule_id: Mapped[str] = mapped_column(String(SHORT_LEN), index=True)
@@ -116,9 +113,7 @@ class Finding(Base):
     est_monthly_savings: Mapped[Decimal] = mapped_column(decimal_type())
     confidence: Mapped[Confidence] = mapped_column(enum_type(Confidence))
     evidence: Mapped[list[str]] = mapped_column(json_type(), default=list)
-    status: Mapped[FindingStatus] = mapped_column(
-        enum_type(FindingStatus), default=FindingStatus.OPEN, index=True
-    )
+    status: Mapped[FindingStatus] = mapped_column(enum_type(FindingStatus), default=FindingStatus.OPEN, index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
 

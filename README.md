@@ -2,7 +2,7 @@
 
 FinOps tool. It ingests AWS and Azure billing exports (CSV/JSON), finds orphaned resources (unattached disks, idle public IPs, idle VMs, old snapshots) and **generates** the CLI commands and SDK code that decommission them. Commands are produced, never run; dry-run is the default and a snapshot is taken first.
 
-> **Status:** M1 in progress. Data model in place; the only endpoint is `GET /api/v1/health`.
+> **Status:** M1 done (settings, logging, data model, error handling). The only endpoint is `GET /api/v1/health`. Ingestion (M2) is next.
 
 ## Quick start (uv)
 ```powershell
@@ -23,9 +23,13 @@ This writes reproducible AWS and Azure billing, inventory and metrics files with
 ## Postgres
 Set `DATABASE_URL=postgresql+psycopg://user:pass@host:5432/db` in `.env` and run `python -m uv sync --extra postgres`. No code changes are needed.
 
-## Tests
+## Quality checks
 ```powershell
-python -m uv run pytest
+python -m uv run pytest --cov
+python -m uv run ruff check .
+python -m uv run mypy app scripts tests
+python -m uv run bandit -c pyproject.toml -r app scripts
+python -m uv run pip-audit
 ```
 
 ## Without uv

@@ -3,12 +3,12 @@
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateTable
 
-from app.db.base import Base
 from app.db import models  # noqa: F401  (register tables)
+from app.db.base import Base
 
 
 def test_all_tables_compile_for_postgres() -> None:
-    dialect = postgresql.dialect()
+    dialect = postgresql.dialect()  # type: ignore[no-untyped-call]  # SQLAlchemy stub gap
     ddl = {name: str(CreateTable(table).compile(dialect=dialect)) for name, table in Base.metadata.tables.items()}
 
     assert "NUMERIC(20, 10)" in ddl["line_items"]

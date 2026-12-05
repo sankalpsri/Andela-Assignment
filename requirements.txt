@@ -41,6 +41,8 @@ sqlalchemy==2.1.10
     # via cloud-cost-optimizer
 starlette==1.10.0
     # via fastapi
+structlog==26.1.0
+    # via cloud-cost-optimizer
 typing-extensions==4.16.0
     # via
     #   anyio

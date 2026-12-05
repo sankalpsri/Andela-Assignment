@@ -1,35 +1,48 @@
 # Architecture
 
-> Status: **Approved (proposed baseline)**. See [ADR 0001](adr/0001-baseline-architecture.md).
+> Status: **Approved.** Brief: [../ARCHITECTURE.md](../ARCHITECTURE.md). Decisions: [ADR 0001](adr/0001-baseline-architecture.md), [ADR 0002](adr/0002-inputs-confidence-and-generate-only.md).
 
 ## Stack
-- **API:** FastAPI + Pydantic v2
-- **DB:** SQLite via SQLAlchemy 2.x (Postgres-ready through configuration)
-- **Dashboard:** Streamlit (talks to the API only)
-- **Config:** pydantic-settings (`CCO_` env prefix, `config/defaults.yaml`)
-- **Logging:** structlog (JSON)
-- **Resilience:** tenacity (retries), explicit timeouts
+| Concern | Choice |
+|---|---|
+| Dependencies and venv | uv (`pyproject.toml` + `uv.lock`; pinned `requirements*.txt` exported) |
+| API | FastAPI + Pydantic v2, `/api/v1`, OpenAPI at `/docs` |
+| Database | SQLAlchemy 2. SQLite by default; Postgres by changing `DATABASE_URL` |
+| Dashboard | Streamlit (API client only) |
+| Configuration | pydantic-settings: env, then `.env`, then `config/defaults.yaml` |
+| Logging | structlog JSON, correlation ID, redaction of secrets |
+| Quality | pytest + coverage, ruff, mypy (strict), bandit, pip-audit |
+
+## Flow
+```
+Upload ─► Reader (CSV|JSON) ─► Normalizer (AWS CUR | Azure cost | describe-volumes | az disk list | metrics)
+       ─► DB (line_items, inventory, metrics) ─► Rule engine ─► Findings ─► Human approval ─► Script generator
+```
 
 ## Layers
-See [AGENTS.md §1](../AGENTS.md#1-approved-architecture) for the dependency rules.
-
-```
-dashboard ─HTTP─► api ─► services ─► analyzers / remediators / providers ─► domain ◄─ repositories
-```
+| Path | Contents |
+|---|---|
+| `app/api/` | Routes, dependencies, `CorrelationIdMiddleware`, RFC 7807 error handlers (`errors.py`) |
+| `app/core/` | `enums`, `records` (normalized data), `interfaces` (Protocols), `errors`, `time`. Ingestion, rules, remediation and services come in later milestones. **No framework imports.** |
+| `app/db/` | `Database` (engine, `session_scope` unit of work, dialect profiles), ORM `models`, portable `types` |
+| `app/schemas/` | Pydantic `Create`/`Read` DTOs |
+| `app/config/` | `settings.py` (typed, YAML defaults), `logging.py` (structlog) |
+| `app/bootstrap.py` | Composition root (`Container`: settings, database, clock) |
+| `dashboard/` | Streamlit app (M6) |
+| `scripts/` | `generate_samples.py` + `sample_generator/`, `elapsed.py` |
 
 ## Persistence
-- `app/db/database.py` `Database` owns the engine and the session factory. `session_scope()` is the unit of work: it commits on success, rolls back and raises `PersistenceError` on failure, and always closes.
-- Backend differences (SQLite pragmas, `check_same_thread`, creating the DB directory) live in a dialect-profile map, so Postgres needs only a different `DATABASE_URL`.
-- Tables are created in the FastAPI lifespan hook, and the engine is disposed on shutdown.
-- Six tables: see [features/data-model.md](features/data-model.md).
+- `Database.session_scope()` is the unit of work: it commits on success, rolls back and raises `PersistenceError` on failure, and always closes.
+- SQLite specifics (pragmas, `check_same_thread`, creating the DB directory) are chosen from a dialect-profile map.
+- Tables are created at startup by `build_container`.
+- Data model: [features/data-model.md](features/data-model.md).
 
-## Core flow
-1. **Ingest:** a `CloudProvider` (mock or AWS) returns resources and cost records, and repositories persist them.
-2. **Analyze:** registered `Analyzer`s run over the resources and produce `Recommendation`s with estimated monthly savings.
-3. **Review:** a user approves or rejects recommendations through the API or dashboard.
-4. **Remediate:** the `Remediator` registered for the action type runs (dry-run by default), and an audit entry is written.
+## Findings lifecycle
+`open → approved`, `open → ignored`, `approved → open`, `ignored → open`. Transitions are a configured map, and every transition writes an `audit_events` row with its actor (R12). Only `approved` findings are exported in remediation scripts.
 
-## Recommendation lifecycle
-`OPEN → APPROVED → APPLIED` or `OPEN → REJECTED`. Failure path: `APPROVED → FAILED`. Transitions are enforced by a state map, not if/else.
+## Observability
+- Every request gets a correlation ID. A well-formed `X-Request-ID` header is accepted; otherwise one is generated. It is echoed in the response header, bound to every log line, and included in error bodies.
+- One `http_request` log event per request records method, path, status and `duration_ms`.
+- Values under sensitive keys (`password`, `token`, `database_url`, …; the list is configuration) are masked in all logs, including stdlib loggers.
 
-_Update this file whenever the components or data flow change._
+_Update this file whenever components or data flow change._

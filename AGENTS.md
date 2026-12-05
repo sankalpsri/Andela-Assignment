@@ -19,36 +19,26 @@
 
 ## 1. Approved Architecture
 
-The layers are strict, and dependencies point **inward only**:
+Source of truth: the brief in [ARCHITECTURE.md](ARCHITECTURE.md). The detailed design is in [doc/architecture.md](doc/architecture.md) and the ADRs. Dependencies point **inward only**:
 
 ```
-dashboard (Streamlit)  ──HTTP──►  api (FastAPI routers)
-                                     │
-                                     ▼
-                              services (use cases / orchestration)
-                                     │
-                 ┌───────────────────┼────────────────────┐
-                 ▼                   ▼                    ▼
-           analyzers (rules)   remediators (actions)   providers (cloud adapters)
-                 │                   │                    │
-                 └──────────► domain (entities, interfaces/Protocols, errors) ◄──┘
-                                     ▲
-                              repositories (SQLAlchemy, SQLite)
+dashboard/ (Streamlit) ──HTTP──► app/api ──► app/core (services ► ingestion · rules · remediation)
+                                                 ▲            uses Protocols from app/core/interfaces.py
+                                  app/db (ORM + repositories implementing core Protocols)
 ```
 
 | Layer | Responsibility | Must NOT |
 |---|---|---|
-| `domain/` | Entities, value objects, interfaces (`typing.Protocol` / `abc.ABC`), domain exceptions | Import from any other layer, do I/O, or use frameworks |
-| `providers/` | Fetch resource and cost data from a cloud (mock, AWS, …) behind `CloudProvider` | Contain business rules |
-| `analyzers/` | One rule per class that turns resources into `Recommendation`s | Persist data or call HTTP |
-| `remediators/` | One action per class that carries out an approved recommendation (dry-run by default) | Decide *whether* to act. That is the service's job. |
-| `repositories/` | Persistence behind repository interfaces | Leak ORM models outside this layer |
-| `services/` | Orchestrate use cases and own transactions | Know about HTTP or Streamlit |
-| `api/` | HTTP transport: validation, DTOs, status codes, error mapping | Contain business logic |
-| `dashboard/` | UI that talks to the API **only** | Import `services`/`repositories` directly |
-| `config/` | Typed settings loaded from environment and files | Hold any logic |
+| `app/core/` | Domain records and enums, `Protocol` interfaces, errors, and pure logic (normalizers, rules, remediation templates, services) | Import FastAPI, SQLAlchemy, Streamlit or any other framework. Depend on `app/db` or `app/api`. |
+| `app/db/` | SQLAlchemy engine and session, ORM models, repositories that implement core Protocols | Contain business rules. Leak ORM models into `app/core`. |
+| `app/schemas/` | Pydantic request and response DTOs (validation at the boundary) | Contain logic |
+| `app/api/` | HTTP transport: routes, dependencies, middleware, mapping errors to RFC 7807 | Contain business logic |
+| `app/config/` | Typed settings (pydantic-settings + `config/defaults.yaml`) and logging setup | Hold business logic |
+| `app/bootstrap.py` | **Composition root.** The only place concrete classes are constructed and registries are filled. | |
+| `dashboard/` | UI that talks to the API **only** | Import anything from `app/` |
+| `scripts/` | Dev tooling (sample generator, elapsed time) | Be imported by `app/` |
 
-**Composition root:** dependencies are wired in one place (`app/bootstrap.py` / FastAPI dependencies). No module creates its own collaborators.
+**Composition root:** dependencies are wired in `app/bootstrap.py` and reach routes through FastAPI dependencies. No module creates its own collaborators.
 
 A change to this architecture needs an **ADR** in `doc/adr/NNNN-title.md` *before* the code is written.
 
@@ -96,7 +86,7 @@ Treat any of these as a hard warning sign that needs a refactor before merge:
 Functions should stay under about **40 lines** with cyclomatic complexity ≤ **10** (checked with `ruff`'s `C901`).
 
 ### 3.3 Modularity, extensibility and interface-based programming
-- Every extension point is a **`typing.Protocol` or `abc.ABC` in `domain/`**: `CloudProvider`, `Analyzer`, `Remediator`, `Notifier`, `*Repository`.
+- Every extension point is a **`typing.Protocol` in `app/core/interfaces.py`** (or next to its domain types): `Normalizer`, `RecordReader`, `Rule`, `EvidenceStrategy`, `RemediationGenerator`, repository ports and `Clock`.
 - Implementations are discovered through a **registry** (a dict keyed by type or name, populated at bootstrap or by entry points), never through `if provider == "aws"`.
 - Prefer **composition over inheritance**, and keep inheritance shallow (≤ 2 levels).
 - Modules expose a small public API through `__init__.py` and `__all__`. Everything else is private (`_name`).
@@ -115,7 +105,7 @@ Nesting depth must not exceed **3**.
 - **DRY:** factor shared logic into one place. Prefer duplicating code over introducing the *wrong* abstraction, but never copy-paste three or more times.
 - **KISS / YAGNI:** build what the MVP needs, no more.
 - **Immutability:** domain value objects are `@dataclass(frozen=True)` or Pydantic models with `frozen=True`.
-- **Pure core, impure shell:** analyzers are pure functions of their input, and side effects live at the edges.
+- **Pure core, impure shell:** rules and normalizers are pure functions of their input, and side effects live at the edges.
 - **Idempotency:** remediation actions and ingestion jobs must be safe to re-run.
 
 ---
@@ -124,12 +114,12 @@ Nesting depth must not exceed **3**.
 
 **Rule:** no business value, threshold, timeline, URL, credential, file path, limit, timeout or retry count is written as a literal in the code. **System timelines (schedules, look-back windows, retention periods, snapshot age, idle duration, TTLs) are configuration, not constants.**
 
-- Use a single typed settings object, `config/settings.py`, built on **`pydantic-settings`** and loaded from (highest priority first):
-  1. Environment variables (prefix `CCO_`, nested with `__`)
+- Use a single typed settings object, `app/config/settings.py`, built on **`pydantic-settings`** and loaded from (highest priority first):
+  1. Environment variables: top-level keys by plain name (`DATABASE_URL`, as the brief requires), nested keys with `__` (`LOGGING__LEVEL`)
   2. A `.env` file (git-ignored)
-  3. `config/defaults.yaml` (committed, documented defaults)
-- Keep settings grouped by concern, for example `DatabaseSettings`, `ProviderSettings`, `AnalyzerSettings`, `RemediationSettings`, `HttpSettings`, `LoggingSettings`, `SchedulerSettings`.
-- Analyzer thresholds belong in configuration, for example `analyzers.idle_vm.cpu_threshold_pct`, `analyzers.idle_vm.lookback_days` and `analyzers.old_snapshot.max_age_days`.
+  3. `config/defaults.yaml`: committed, documented defaults. The path can be overridden with `APP_CONFIG_FILE`. Settings fields carry **no defaults in code**.
+- Keep settings grouped by concern as nested models, for example `logging`, `http`, `ingestion`, `rules.<rule_id>`, `remediation`.
+- Rule thresholds belong in configuration, for example `rules.idle_vm.cpu_threshold_pct` and `rules.old_snapshot.max_age_days`.
 - Settings are **validated at startup**, and the app fails fast with a clear message if any are invalid.
 - Settings are **injected**, never read from `os.environ` deep in the code.
 - Every key is documented in `doc/configuration.md` with its type, default and description.
@@ -144,7 +134,7 @@ Nesting depth must not exceed **3**.
 |---|---|---|
 | Modules and packages | `snake_case` | `idle_vm_analyzer.py` |
 | Classes | `PascalCase`, nouns | `IdleVmAnalyzer` |
-| Interfaces | `PascalCase` role name, no `I` prefix | `CloudProvider`, `Remediator` |
+| Interfaces | `PascalCase` role name, no `I` prefix | `Normalizer`, `RemediationGenerator` |
 | Functions and methods | `snake_case`, verbs | `estimate_monthly_savings()` |
 | Variables | `snake_case`, descriptive, no 1-letter names except loop indices | `unattached_volumes` |
 | Constants (true invariants only) | `UPPER_SNAKE_CASE` | `BYTES_PER_GB` |
@@ -157,7 +147,7 @@ Nesting depth must not exceed **3**.
 - Every function, method, argument and return value is fully typed, including `-> None`.
 - Use modern syntax: `list[str]`, `X | None`, `collections.abc` types.
 - Avoid `Any`. If it is unavoidable, add a `# reason:` comment.
-- Run `mypy --strict` (or `pyright`) clean on `domain/`, `services/`, `analyzers/` and `remediators/`.
+- Run `mypy --strict` clean on `app/` and `scripts/` (configured in `pyproject.toml`).
 - Money uses **`Decimal`**, never `float`. Times are **timezone-aware UTC `datetime`** values.
 
 **Docstrings:** Google style on every public module, class and function, covering purpose, args, returns and the exceptions raised.
@@ -166,7 +156,7 @@ Nesting depth must not exceed **3**.
 
 ## 6. Error Handling
 
-### 6.1 Exception hierarchy (in `domain/errors.py`)
+### 6.1 Exception hierarchy (in `app/core/errors.py`)
 ```
 CCOError                      # base for all application errors
 ├── ConfigurationError
@@ -195,7 +185,7 @@ CCOError                      # base for all application errors
 
 ## 7. Logging (Structured)
 
-- Use **`structlog`** (or stdlib `logging` with a JSON formatter), configured once in `config/logging.py`. Get loggers with `get_logger(__name__)` and never use `print()`.
+- Use **`structlog`**, configured once in `app/config/logging.py` (stdlib loggers are routed through it). Get loggers with `get_logger(__name__)` and never use `print()`.
 - Output is **JSON** in non-dev environments and pretty console output in dev. Both are configuration.
 - Every log line carries: `timestamp` (UTC, ISO-8601), `level`, `logger`, `event`, `correlation_id`, plus relevant context keys such as `resource_id`, `analyzer` and `duration_ms`.
 - A `correlation_id` is generated or accepted by API middleware (`X-Request-ID`), bound through `contextvars`, and passed on to outbound calls.
@@ -297,12 +287,12 @@ doc/
 
 ## 14. Testing & Tooling
 
-- **pytest** with this layout: `tests/unit`, `tests/integration`, `tests/api`. Aim for **≥ 80 %** coverage on `domain`, `services`, `analyzers` and `remediators`.
+- **pytest** with this layout: `tests/unit`, `tests/integration`, `tests/api`. Aim for **≥ 80 %** coverage on `app/core` (`python -m uv run pytest --cov`).
 - Every analyzer and remediator has unit tests covering the happy path, edge cases and the failure path.
-- Integration tests use an isolated SQLite DB (temp file or `:memory:`) and the mock provider.
+- Integration tests use an isolated SQLite DB (temp file) and the generated files in `sample_data/` (see `expected_findings.json`).
 - Tests are deterministic: time is injected through a `Clock` interface and there are no real network calls.
 - Every bug fix gets a regression test.
-- **Tooling** (run in pre-commit and CI): `ruff` (lint and format, including `C901` complexity), `mypy`, `pytest`, `bandit`, `pip-audit`, `detect-secrets`.
+- **Tooling** (configured in `pyproject.toml`, all run through uv): `uv run ruff check .`, `uv run ruff format`, `uv run mypy app scripts`, `uv run pytest --cov`, `uv run bandit -c pyproject.toml -r app scripts`, `uv run pip-audit`. Secret scanning (`detect-secrets`) is recommended for CI.
 - Commits use the Conventional Commits format (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 
 ---
@@ -352,4 +342,4 @@ Copy this into every PR or turn summary and tick each item honestly.
 - **Audit log:** after every turn, append the user's exact prompt to `prompts.md` under `## Turn N — Elapsed: Xh YYm`.
 - **Time check:** the timer start is stored in `.timer_start` (UTC). End every response with **Elapsed Time**, computed from that file and never estimated. The MVP target is 4–6 h and the hard cap is 16 h.
 - When a decision belongs to the user (scope, cost, credentials, destructive operations), ask instead of assuming.
-- Never commit secrets or run destructive cloud actions without explicit approval. The mock provider is the default.
+- Never commit secrets. The engine only **generates** remediation commands and never runs them against a cloud (ADR 0002).

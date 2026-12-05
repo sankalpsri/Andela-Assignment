@@ -2,6 +2,7 @@
 
 ## Context
 > **Revision 2026-12-05:** R1, R4b, R6 and R12 from [risks.md](risks.md) were approved and folded into this plan.
+> **Revision 2026-12-05 (2):** milestone-review decisions C1–C7 and G1–G5 were folded in. See [milestone-review.md](milestone-review.md) and [ADR 0002](adr/0002-inputs-confidence-and-generate-only.md).
 
 **Brief:** ingest AWS and Azure **billing exports** (CSV/JSON), find **orphaned resources**, and **generate** the CLI commands and API logic that decommission them. Nothing is executed against a real cloud.
 
@@ -45,7 +46,7 @@ Upload → Normalizer (AWS | Azure) → DB → Rule engine → Findings → Huma
 ## 3. Data model (SQLite, FOCUS-inspired names)
 | Table | Columns (**bold** = added to the spec) |
 |---|---|
-| `uploads` | id, provider, kind[billing\|inventory\|metrics], filename, row_count, uploaded_at, **file_sha256** (duplicate guard), **rejected_rows** |
+| `uploads` | id, provider (**optional for inventory and metrics**: mixed-provider files carry the provider per row, C2), kind[billing\|inventory\|metrics], filename, row_count, uploaded_at, **file_sha256** (duplicate guard), **rejected_rows** |
 | `line_items` | id, upload_id, provider, resource_id, resource_type, service_name, region, usage_type, charge_period_start, billed_cost (`Numeric`/`Decimal`), currency, **usage_quantity**, **usage_unit**, **account_id**, **tags (JSON)**. Unique on (provider, resource_id, usage_type, charge_period_start) with upsert, so the latest upload wins (R6) |
 | `inventory` | provider, resource_id, resource_type, state, attached_to, created_at (+ **upload_id**), unique on (provider, resource_id) with upsert |
 | `metrics` | provider, resource_id, avg_cpu_pct, period_days (+ **upload_id**), unique on (provider, resource_id) |
@@ -60,7 +61,9 @@ Indexes: `line_items(resource_id)`, `line_items(upload_id)`, `findings(status)`,
 - **`Normalizer` Protocol** (`can_handle(provider, kind, header) -> bool`, `normalize(stream) -> Iterator[record]`), with these implementations in a registry:
   - `AwsCurNormalizer`: CSV, CUR legacy columns (`lineItem/ResourceId`, `lineItem/UsageType`, `lineItem/UnblendedCost`, `product/region`, `resourceTags/*`) and CUR 2.0 (`line_item_resource_id`, …), plus a JSON array of the same records
   - `AzureCostNormalizer`: Cost Management export CSV (`ResourceId`, `MeterCategory`, `MeterSubCategory`, `MeterName`, `Quantity`, `CostInBillingCurrency`, `Date`, `ResourceLocation`, `Tags`) and Usage Details JSON (`value[].properties`)
-  - `InventoryNormalizer` and `MetricsNormalizer`: generic CSV/JSON in the column format documented above, for both providers
+  - `AwsDescribeVolumesNormalizer` (`aws ec2 describe-volumes` JSON) and `AzureDiskListNormalizer` (`az disk list` JSON): native inventory formats (C1)
+  - `MetricsNormalizer`: CSV/JSON `provider, resource_id, avg_cpu_pct, period_days`, with mixed providers allowed
+  - Azure resource IDs are lower-cased (G2). `resource_type` is derived from configured patterns (G3), and usage-type patterns allow region prefixes such as `EU-` (G5).
 - **Column mappings** and the mapping from AWS usage types and Azure meters to `resource_type` and `service_name` live in `config/billing_schemas.yaml`. One generic mapper does the work, so a new export version is a config-only change.
 - **File readers** (`CsvReader`, `JsonReader`) are picked by extension through a dispatch map. If the provider is not given, it is auto-detected by header signature.
 - **Large files:** streamed in chunks (`INGESTION__CHUNK_SIZE`), with a cap on upload size. A bad row is counted and sampled in the upload report and never fails the whole file. The same file can't be uploaded twice (SHA-256 check, raising `ConflictError`). Overlapping exports with different hashes, such as month-to-date CUR files, are deduplicated by the line-item upsert, so the latest upload wins (R6).
@@ -72,12 +75,13 @@ Indexes: `line_items(resource_id)`, `line_items(upload_id)`, `findings(status)`,
 | Rule | `high` confidence (inventory/metrics or explicit signal) | `suspected` (billing heuristic) |
 |---|---|---|
 | `unattached_disk` | Inventory has `attached_to` empty, or state `available`/`Unattached` | **Only for IO-metered disk types** (AWS magnetic `standard`, Azure Standard HDD/SSD), matched by `rules.unattached_disk.io_metered_usage_patterns`: storage charged on ≥ `min_active_days` with zero IO/transaction usage. Other disk types need inventory (R1). |
-| `idle_public_ip` | AWS `ElasticIP:IdleAddress` line item, or inventory `attached_to` empty | Azure public IP billed with no bandwidth usage |
+| `idle_public_ip` | AWS `PublicIPv4:IdleAddress` (or legacy `ElasticIP:IdleAddress`) line item, or inventory `attached_to` empty | Azure public IP in a resource group with no billed VM (C4; the resource group is parsed from the ARM ID, G4) |
 | `idle_vm` | Metrics `avg_cpu_pct` < `cpu_threshold_pct` over ≥ `min_period_days` while the VM is billed | Compute ≥ `min_hours_per_day` with network out ≤ `max_network_gb` |
 | `old_snapshot` | Inventory `created_at` older than `max_age_days` | Billed continuously since first seen ≥ `max_age_days` |
 
 - Every threshold lives in `config/defaults.yaml` under `rules.<rule_id>.*`, and enabled rules are listed in `rules.enabled`.
 - `est_monthly_savings = avg_daily_cost × rules.days_per_month`.
+- "Now" for age and idle checks is the latest `charge_period_start` in the data, overridable with `rules.reference_date` (G1).
 - `evidence` holds readable facts, for example "0 disk operations in 30 days" or "$3.84/day storage".
 - `RuleEngine` runs each rule in isolation: an error in one is logged and reported, and the others carry on.
 - Re-running analysis upserts findings and keeps the existing status and audit history.
@@ -136,7 +140,7 @@ Indexes: `line_items(resource_id)`, `line_items(upload_id)`, `findings(status)`,
   - Then `uv init`, `uv add fastapi uvicorn[standard] sqlalchemy pydantic-settings structlog tenacity httpx streamlit python-multipart pyyaml pandas`, and `uv add --dev pytest pytest-cov ruff mypy bandit pip-audit`.
   - The `uv.lock` file is committed.
   - `scripts/run_api.ps1` runs `uv run uvicorn app.api.main:app` and `scripts/run_dashboard.ps1` runs `uv run streamlit run dashboard/app.py`.
-- **Sample data:** `samples/generate.py` is seeded and driven by `config/sample_data.yaml`. It writes AWS CUR CSV and JSON, Azure export CSV and JSON, plus inventory and metrics CSVs, with **planted waste** of known counts (some detectable by heuristics only, some confirmed by inventory or metrics) among healthy resources.
+- **Sample data:** `scripts/generate_samples.py` is seeded and driven by `config/sample_data.yaml`. It writes to `sample_data/`: AWS CUR and Azure cost-details billing as CSV and JSON, `describe-volumes` and `az disk list` inventory JSON, `metrics.csv` and `expected_findings.json`. **Planted waste** of known counts sits among decoys. See [features/sample-data.md](features/sample-data.md).
 
 ## 11. Documentation (kept current in each milestone)
 - **Feature docs** in `doc/features/`: `ingestion.md`, `rule-engine.md`, `remediation.md`, `findings-workflow.md`, `dashboard.md`, `sample-data.md`. Each opens with its §2 assessment.

@@ -1,6 +1,6 @@
 # ADR 0001: Baseline Architecture
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-05)
 - **Date:** 2026-12-06
 
 ## Context
@@ -21,3 +21,9 @@ We need an API-first cloud cost optimizer MVP in 4–6 hours, using a free datab
 - **Django:** heavier, and slower to build an MVP with.
 - **React dashboard:** more polish, but takes far longer.
 - **Postgres via Docker:** adds setup friction for reviewers.
+
+## Amendment (2026-12-05)
+- **Layout** follows the brief: `app/api`, `app/core` (pure; Protocols in `app/core/interfaces.py`), `app/db`, `app/schemas`, `app/config`, plus `app/bootstrap.py` as the composition root. This replaces the earlier `domain/ providers/ analyzers/ remediators/` naming.
+- **uv** manages dependencies and the venv. Pinned `requirements*.txt` files are exported from `uv.lock`.
+- **No cloud provider adapters.** Input comes from uploaded billing exports, inventory and metrics (ADR 0002), not from live cloud APIs or a mock provider.
+- **Configuration:** env (bare `DATABASE_URL`, nested `__`), then `.env`, then `config/defaults.yaml`. There is no `CCO_` prefix.

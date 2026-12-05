@@ -1,30 +1,33 @@
 """FastAPI application factory and ASGI entry point (`uvicorn app.api.main:app`)."""
 
-import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.errors import register_error_handlers
+from app.api.middleware import CorrelationIdMiddleware
 from app.api.routes import health
+from app.bootstrap import build_container
+from app.config.logging import configure_logging, get_logger
 from app.config.settings import Settings, get_settings
-from app.db.database import Database
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 def _build_lifespan(settings: Settings) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
-    """Startup: build the database and create tables. Shutdown: dispose of the engine."""
+    """Startup: build the dependency container (creates tables). Shutdown: release its resources."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        database = Database(settings)
-        database.create_schema()
-        app.state.database = database
+        container = build_container(settings)
+        app.state.container = container
+        logger.info("app_started", environment=settings.environment)
         try:
             yield
         finally:
-            database.dispose()
+            container.close()
+            logger.info("app_stopped")
 
     return lifespan
 
@@ -39,14 +42,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         A configured FastAPI instance. OpenAPI UI is served at /docs.
     """
     resolved = settings or get_settings()
-    app = FastAPI(
-        title=resolved.app_name,
-        version=resolved.app_version,
-        lifespan=_build_lifespan(resolved),
-    )
+    configure_logging(resolved.logging)
+    app = FastAPI(title=resolved.app_name, version=resolved.app_version, lifespan=_build_lifespan(resolved))
     app.state.settings = resolved
+    app.add_middleware(CorrelationIdMiddleware, settings=resolved.http)
+    register_error_handlers(app)
     app.include_router(health.router, prefix=resolved.api_v1_prefix)
-    logger.info("app_created env=%s prefix=%s", resolved.environment, resolved.api_v1_prefix)
     return app
 
 

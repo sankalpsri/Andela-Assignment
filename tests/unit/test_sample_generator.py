@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+
 from generate_samples import DEFAULT_CONFIG, generate
 from sample_generator.config import load_config
 
@@ -17,8 +18,14 @@ EXPECTED_FINDINGS = {
     ("azure", "idle_vm", "high"): 1,
     ("azure", "idle_public_ip", "suspected"): 1,
 }
-OUTPUT_FILES = {"aws_billing.csv", "azure_billing.csv", "aws_inventory.json", "azure_inventory.json",
-                "metrics.csv", "expected_findings.json"}
+OUTPUT_FILES = {
+    "aws_billing.csv",
+    "azure_billing.csv",
+    "aws_inventory.json",
+    "azure_inventory.json",
+    "metrics.csv",
+    "expected_findings.json",
+}
 
 
 @pytest.fixture(scope="module")
@@ -48,7 +55,8 @@ def test_cpu_ranges_and_snapshot_ages(output: Path) -> None:
     cpus = sorted(float(row.split(",")[2]) for row in rows)
     assert all(1.0 <= cpu <= 3.0 for cpu in cpus[:3]) and all(38.0 <= cpu <= 42.0 for cpu in cpus[3:])
     snapshot_days = Counter(
-        line.split(",")[0] for line in (output / "aws_billing.csv").read_text(encoding="utf-8").splitlines()
+        line.split(",")[0]
+        for line in (output / "aws_billing.csv").read_text(encoding="utf-8").splitlines()
         if "SnapshotUsage" in line
     )
     assert sorted(snapshot_days.values()) == [30, 95, 120]

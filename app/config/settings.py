@@ -1,33 +1,87 @@
 """Typed application settings.
 
-Values come from environment variables or a `.env` file; the field defaults below are the
-documented defaults (see doc/configuration.md). Nothing else in the codebase hardcodes them.
+Sources, highest priority first: constructor arguments (tests), environment variables, `.env`,
+then the YAML defaults file (`config/defaults.yaml`, or the path in `APP_CONFIG_FILE`).
+No setting has a default in code: a missing value fails fast at startup.
 """
 
+import os
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BaseModel, ConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    YamlConfigSettingsSource,
+)
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+CONFIG_FILE_ENV = "APP_CONFIG_FILE"
+DEFAULT_CONFIG_FILE = PROJECT_ROOT / "config" / "defaults.yaml"
+
+
+def config_file_path() -> Path:
+    """Path of the YAML defaults file (overridable through APP_CONFIG_FILE)."""
+    return Path(os.environ.get(CONFIG_FILE_ENV, DEFAULT_CONFIG_FILE))
+
+
+class _Group(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class LoggingSettings(_Group):
+    """Structured logging."""
+
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+    format: Literal["json", "console"]
+    redact_keys: tuple[str, ...]
+    redaction_mask: str
+
+
+class HttpSettings(_Group):
+    """HTTP transport concerns."""
+
+    correlation_id_header: str
+    correlation_id_pattern: str
 
 
 class Settings(BaseSettings):
-    """Root settings object. Nested groups (rules, ingestion, ...) are added per milestone."""
+    """Root settings object. Nested groups are added per milestone."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         env_nested_delimiter="__",
         extra="ignore",
+        frozen=True,
     )
 
-    app_name: str = "Cloud Cost Optimizer & Remediation Engine"
-    app_version: str = "0.1.0"
-    environment: str = "dev"
-    api_v1_prefix: str = "/api/v1"
-    database_url: str = "sqlite:///./data/app.db"
-    database_echo: bool = False
-    database_pool_pre_ping: bool = True
-    sqlite_journal_mode: Literal["WAL", "DELETE", "TRUNCATE", "MEMORY"] = "WAL"
+    app_name: str
+    app_version: str
+    environment: str
+    api_v1_prefix: str
+    database_url: str
+    database_echo: bool
+    database_pool_pre_ping: bool
+    sqlite_journal_mode: Literal["WAL", "DELETE", "TRUNCATE", "MEMORY"]
+    logging: LoggingSettings
+    http: HttpSettings
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Add the YAML defaults file as the lowest-priority source."""
+        yaml_defaults = YamlConfigSettingsSource(settings_cls, yaml_file=config_file_path(), yaml_file_encoding="utf-8")
+        return init_settings, env_settings, dotenv_settings, file_secret_settings, yaml_defaults
 
 
 @lru_cache

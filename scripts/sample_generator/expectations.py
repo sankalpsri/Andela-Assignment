@@ -29,8 +29,12 @@ def build_expected_findings(cfg: SampleConfig, planted: Iterable[PlantedResource
 
 
 def _finding(resource: PlantedResource, expected: Expectation) -> dict[str, str]:
-    return {"provider": resource.provider, "rule_id": expected.rule_id,
-            "resource_id": resource.resource_id, "confidence": expected.confidence}
+    return {
+        "provider": resource.provider,
+        "rule_id": expected.rule_id,
+        "resource_id": resource.resource_id,
+        "confidence": expected.confidence,
+    }
 
 
 def _decoy(resource: PlantedResource) -> dict[str, str]:

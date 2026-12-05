@@ -117,7 +117,8 @@ def test_one_row_per_table_round_trips(database: Database) -> None:
     assert finding.evidence == ["inventory state=available", "attached_to is empty"]
     assert finding.updated_at - finding.created_at < timedelta(seconds=5)
 
-    assert (audit.finding_id, audit.action, audit.actor, audit.note) == (finding.id, "approved", "alice", "ok to delete")
+    expected_audit = (finding.id, "approved", "alice", "ok to delete")
+    assert (audit.finding_id, audit.action, audit.actor, audit.note) == expected_audit
 
 
 def test_enums_are_stored_as_their_values(database: Database) -> None:

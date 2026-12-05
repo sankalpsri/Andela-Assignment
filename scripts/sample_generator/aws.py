@@ -36,8 +36,9 @@ def _iso(moment: datetime) -> str:
 class AwsScenarioBuilder:
     """Builds the AWS half of the sample data set."""
 
-    def __init__(self, cfg: AwsConfig, period: BillingPeriod, rng: random.Random, days_per_month: int,
-                 metrics_period_days: int) -> None:
+    def __init__(
+        self, cfg: AwsConfig, period: BillingPeriod, rng: random.Random, days_per_month: int, metrics_period_days: int
+    ) -> None:
         self._cfg = cfg
         self._period = period
         self._rng = rng
@@ -67,12 +68,23 @@ class AwsScenarioBuilder:
         for _ in range(spec.count):
             instance_id, region = self._ids.aws("i"), next(self._regions)
             self._plant(role, instance_id, region)
-            self._bill_daily(instance_id, region, "AmazonEC2", f"BoxUsage:{spec.instance_type}",
-                             hourly * HOURS_PER_DAY, self._period.all_days())
+            self._bill_daily(
+                instance_id,
+                region,
+                "AmazonEC2",
+                f"BoxUsage:{spec.instance_type}",
+                hourly * HOURS_PER_DAY,
+                self._period.all_days(),
+            )
             cpu = round(self._rng.uniform(*spec.cpu_pct_range), 2)
             self._out.metrics.append(MetricRow(PROVIDER, instance_id, cpu, self._metrics_period_days))
-            self._add_volume("attached_volume", region, self._cfg.root_volume.volume_type,
-                             self._cfg.root_volume.size_gb, attached_to=instance_id)
+            self._add_volume(
+                "attached_volume",
+                region,
+                self._cfg.root_volume.volume_type,
+                self._cfg.root_volume.size_gb,
+                attached_to=instance_id,
+            )
             self._add_instance_extras(instance_id, region, spec)
 
     def _add_instance_extras(self, instance_id: str, region: str, spec: AwsInstanceSpec) -> None:
@@ -81,31 +93,51 @@ class AwsScenarioBuilder:
         if spec.data_transfer_gb_per_day_range:
             for day in self._period.all_days():
                 gigabytes = Decimal(self._rng.randint(*spec.data_transfer_gb_per_day_range))
-                self._bill(instance_id, region, "AmazonEC2", "DataTransfer-Out-Bytes",
-                           gigabytes * self._cfg.prices.data_transfer_out_gb, day)
+                self._bill(
+                    instance_id,
+                    region,
+                    "AmazonEC2",
+                    "DataTransfer-Out-Bytes",
+                    gigabytes * self._cfg.prices.data_transfer_out_gb,
+                    day,
+                )
 
     def _add_unattached_volumes(self) -> None:
         spec = self._cfg.unattached_volumes
         for index in range(spec.count):
             volume_type = spec.volume_types[index % len(spec.volume_types)]
-            self._add_volume("unattached_volume", next(self._regions), volume_type,
-                             self._rng.randint(*spec.size_gb_range), attached_to=None)
+            self._add_volume(
+                "unattached_volume",
+                next(self._regions),
+                volume_type,
+                self._rng.randint(*spec.size_gb_range),
+                attached_to=None,
+            )
 
     def _add_volume(self, role: str, region: str, volume_type: str, size_gb: int, attached_to: str | None) -> None:
         volume_id = self._ids.aws("vol")
         self._plant(role, volume_id, region)
         daily = Decimal(size_gb) * self._cfg.prices.ebs_gb_month[volume_type] / self._days_per_month
-        self._bill_daily(volume_id, region, "AmazonEC2", f"EBS:VolumeUsage.{volume_type}", daily,
-                         self._period.all_days())
+        self._bill_daily(
+            volume_id, region, "AmazonEC2", f"EBS:VolumeUsage.{volume_type}", daily, self._period.all_days()
+        )
         self._volumes.append(self._describe_volume(volume_id, region, volume_type, size_gb, attached_to))
 
-    def _describe_volume(self, volume_id: str, region: str, volume_type: str, size_gb: int,
-                         attached_to: str | None) -> dict[str, Any]:
+    def _describe_volume(
+        self, volume_id: str, region: str, volume_type: str, size_gb: int, attached_to: str | None
+    ) -> dict[str, Any]:
         created = self._period.created_before_start(self._rng, self._cfg.created_days_before_period_range)
         attachments = [
-            {"AttachTime": _iso(created), "Device": ROOT_DEVICE, "InstanceId": instance_id, "State": "attached",
-             "VolumeId": volume_id, "DeleteOnTermination": True}
-            for instance_id in [attached_to] if instance_id
+            {
+                "AttachTime": _iso(created),
+                "Device": ROOT_DEVICE,
+                "InstanceId": instance_id,
+                "State": "attached",
+                "VolumeId": volume_id,
+                "DeleteOnTermination": True,
+            }
+            for instance_id in [attached_to]
+            if instance_id
         ]
         record: dict[str, Any] = {
             "Attachments": attachments,
@@ -131,8 +163,14 @@ class AwsScenarioBuilder:
     def _add_public_ip(self, role: str, region: str, usage_type: str) -> None:
         allocation_id = self._ids.aws("eipalloc")
         self._plant(role, allocation_id, region)
-        self._bill_daily(allocation_id, region, "AmazonVPC", usage_type,
-                         self._cfg.prices.public_ipv4_hour * HOURS_PER_DAY, self._period.all_days())
+        self._bill_daily(
+            allocation_id,
+            region,
+            "AmazonVPC",
+            usage_type,
+            self._cfg.prices.public_ipv4_hour * HOURS_PER_DAY,
+            self._period.all_days(),
+        )
 
     def _add_snapshots(self, role: str, spec: SnapshotSpec) -> None:
         for billed_days in spec.billed_days:
@@ -141,32 +179,37 @@ class AwsScenarioBuilder:
             self._plant(role, snapshot_arn, region)
             size = Decimal(self._rng.randint(*spec.size_gb_range))
             daily = size * self._cfg.prices.snapshot_gb_month / self._days_per_month
-            self._bill_daily(snapshot_arn, region, "AmazonEC2", "EBS:SnapshotUsage", daily,
-                             self._period.last_days(billed_days))
+            self._bill_daily(
+                snapshot_arn, region, "AmazonEC2", "EBS:SnapshotUsage", daily, self._period.last_days(billed_days)
+            )
 
     def _add_s3_buckets(self) -> None:
         spec = self._cfg.s3_buckets
         for index in range(spec.count):
             bucket, region = f"sample-logs-bucket-{index + 1:02d}", next(self._regions)
             self._plant("s3_bucket", bucket, region)
-            daily = Decimal(self._rng.randint(*spec.size_gb_range)) * self._cfg.prices.s3_gb_month / self._days_per_month
+            size_gb = Decimal(self._rng.randint(*spec.size_gb_range))
+            daily = size_gb * self._cfg.prices.s3_gb_month / self._days_per_month
             self._bill_daily(bucket, region, "AmazonS3", "TimedStorage-ByteHrs", daily, self._period.all_days())
 
     # --- helpers -------------------------------------------------------------------------------
     def _plant(self, role: str, resource_id: str, region: str) -> None:
         self._out.planted.append(PlantedResource(PROVIDER, role, resource_id, region))
 
-    def _bill_daily(self, resource_id: str, region: str, product: str, usage: str, daily_cost: Decimal,
-                    days: list[date]) -> None:
+    def _bill_daily(
+        self, resource_id: str, region: str, product: str, usage: str, daily_cost: Decimal, days: list[date]
+    ) -> None:
         for day in days:
             self._bill(resource_id, region, product, usage, daily_cost, day)
 
     def _bill(self, resource_id: str, region: str, product: str, usage: str, cost: Decimal, day: date) -> None:
-        self._out.billing_rows.append({
-            COL_RESOURCE_ID: resource_id,
-            COL_USAGE_TYPE: f"{self._cfg.usage_type_prefix[region]}{usage}",
-            COL_PRODUCT_CODE: product,
-            COL_USAGE_START: f"{day.isoformat()}T00:00:00Z",
-            COL_COST: money(cost),
-            COL_REGION: region,
-        })
+        self._out.billing_rows.append(
+            {
+                COL_RESOURCE_ID: resource_id,
+                COL_USAGE_TYPE: f"{self._cfg.usage_type_prefix[region]}{usage}",
+                COL_PRODUCT_CODE: product,
+                COL_USAGE_START: f"{day.isoformat()}T00:00:00Z",
+                COL_COST: money(cost),
+                COL_REGION: region,
+            }
+        )

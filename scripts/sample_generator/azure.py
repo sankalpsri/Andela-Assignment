@@ -33,8 +33,9 @@ DATE_FORMAT = "%m/%d/%Y"  # cost-details exports use US dates
 class AzureScenarioBuilder:
     """Builds the Azure half of the sample data set."""
 
-    def __init__(self, cfg: AzureConfig, period: BillingPeriod, rng: random.Random, days_per_month: int,
-                 metrics_period_days: int) -> None:
+    def __init__(
+        self, cfg: AzureConfig, period: BillingPeriod, rng: random.Random, days_per_month: int, metrics_period_days: int
+    ) -> None:
         self._cfg = cfg
         self._period = period
         self._rng = rng
@@ -66,44 +67,62 @@ class AzureScenarioBuilder:
             cpu = round(self._rng.uniform(*spec.cpu_pct_range), 2)
             self._out.metrics.append(MetricRow(PROVIDER, vm_id, cpu, self._metrics_period_days))
             os_disk = f"{name}_OsDisk_1_{self._rng.getrandbits(128):032x}"
-            self._add_disk("attached_disk", group, region, os_disk, self._cfg.os_disk.sku,
-                           self._cfg.os_disk.size_gb, managed_by=vm_id)
+            self._add_disk(
+                "attached_disk",
+                group,
+                region,
+                os_disk,
+                self._cfg.os_disk.sku,
+                self._cfg.os_disk.size_gb,
+                managed_by=vm_id,
+            )
             self._add_public_ip("associated_public_ip", group, region, f"{name}-ip")
 
     def _add_unattached_disks(self) -> None:
         spec = self._cfg.unattached_disks
         for index in range(spec.count):
             sku = spec.skus[index % len(spec.skus)]
-            self._add_disk("unattached_disk", spec.resource_group, next(self._regions),
-                           f"disk-orphan-{index + 1:02d}", sku, spec.size_gb, managed_by=None)
+            self._add_disk(
+                "unattached_disk",
+                spec.resource_group,
+                next(self._regions),
+                f"disk-orphan-{index + 1:02d}",
+                sku,
+                spec.size_gb,
+                managed_by=None,
+            )
 
-    def _add_disk(self, role: str, group: str, region: str, name: str, sku: str, size_gb: int,
-                  managed_by: str | None) -> None:
+    def _add_disk(
+        self, role: str, group: str, region: str, name: str, sku: str, size_gb: int, managed_by: str | None
+    ) -> None:
         disk_id = self._arm_id(group, DISK_TYPE, name)
         self._plant(role, disk_id, region)
         self._bill_daily(disk_id, "disk", group, region, self._cfg.prices.disk_month[sku] / self._days_per_month)
         created = self._period.created_before_start(self._rng, self._cfg.created_days_before_period_range)
-        self._disks.append({
-            "id": disk_id,
-            "name": name,
-            "type": DISK_TYPE,
-            "location": region,
-            "resourceGroup": group.upper(),
-            "managedBy": managed_by,
-            "diskSizeGB": size_gb,
-            "diskState": "Attached" if managed_by else "Unattached",
-            "sku": {"name": sku, "tier": sku.split("_")[0]},
-            "timeCreated": created.isoformat(timespec="microseconds"),
-            "provisioningState": "Succeeded",
-            "osType": "Linux" if managed_by else None,
-            "tags": {},
-        })
+        self._disks.append(
+            {
+                "id": disk_id,
+                "name": name,
+                "type": DISK_TYPE,
+                "location": region,
+                "resourceGroup": group.upper(),
+                "managedBy": managed_by,
+                "diskSizeGB": size_gb,
+                "diskState": "Attached" if managed_by else "Unattached",
+                "sku": {"name": sku, "tier": sku.split("_")[0]},
+                "timeCreated": created.isoformat(timespec="microseconds"),
+                "provisioningState": "Succeeded",
+                "osType": "Linux" if managed_by else None,
+                "tags": {},
+            }
+        )
 
     def _add_unassociated_public_ips(self) -> None:
         spec = self._cfg.unassociated_public_ips
         for index in range(spec.count):
-            self._add_public_ip("unassociated_public_ip", spec.resource_group, next(self._regions),
-                                f"pip-orphan-{index + 1:02d}")
+            self._add_public_ip(
+                "unassociated_public_ip", spec.resource_group, next(self._regions), f"pip-orphan-{index + 1:02d}"
+            )
 
     def _add_public_ip(self, role: str, group: str, region: str, name: str) -> None:
         ip_id = self._arm_id(group, PUBLIC_IP_TYPE, name)
@@ -113,7 +132,8 @@ class AzureScenarioBuilder:
     # --- helpers -------------------------------------------------------------------------------
     def _arm_id(self, group: str, resource_type: str, name: str) -> str:
         """ARM ID in `az` casing: resource group upper-cased."""
-        return f"/subscriptions/{self._cfg.subscription_id}/resourceGroups/{group.upper()}/providers/{resource_type}/{name}"
+        subscription = f"/subscriptions/{self._cfg.subscription_id}"
+        return f"{subscription}/resourceGroups/{group.upper()}/providers/{resource_type}/{name}"
 
     def _plant(self, role: str, arm_id: str, region: str) -> None:
         self._out.planted.append(PlantedResource(PROVIDER, role, arm_id.lower(), region))
@@ -123,11 +143,13 @@ class AzureScenarioBuilder:
             self._bill(arm_id, meter_key, group, region, daily_cost, day)
 
     def _bill(self, arm_id: str, meter_key: str, group: str, region: str, cost: Decimal, day: date) -> None:
-        self._out.billing_rows.append({
-            COL_RESOURCE_ID: arm_id.lower(),
-            COL_METER_CATEGORY: self._cfg.meter_category[meter_key],
-            COL_RESOURCE_GROUP: group,
-            COL_LOCATION: region,
-            COL_DATE: day.strftime(DATE_FORMAT),
-            COL_COST: money(cost),
-        })
+        self._out.billing_rows.append(
+            {
+                COL_RESOURCE_ID: arm_id.lower(),
+                COL_METER_CATEGORY: self._cfg.meter_category[meter_key],
+                COL_RESOURCE_GROUP: group,
+                COL_LOCATION: region,
+                COL_DATE: day.strftime(DATE_FORMAT),
+                COL_COST: money(cost),
+            }
+        )

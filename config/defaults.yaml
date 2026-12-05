@@ -1,0 +1,23 @@
+# Documented defaults for every setting (lowest priority).
+# Override with environment variables or .env: top-level keys by name (DATABASE_URL),
+# nested keys with "__" (LOGGING__LEVEL=DEBUG). See doc/configuration.md.
+app_name: Cloud Cost Optimizer & Remediation Engine
+app_version: 0.1.0
+environment: dev
+api_v1_prefix: /api/v1
+
+database_url: sqlite:///./data/app.db
+database_echo: false
+database_pool_pre_ping: true
+sqlite_journal_mode: WAL
+
+logging:
+  level: INFO
+  format: json                 # json | console
+  redact_keys: [password, passwd, secret, token, api_key, apikey, authorization, cookie, credential,
+                access_key, private_key, connection_string, database_url]
+  redaction_mask: "***"
+
+http:
+  correlation_id_header: X-Request-ID
+  correlation_id_pattern: "^[A-Za-z0-9._-]{1,128}$"   # inbound IDs not matching are replaced

@@ -49,7 +49,7 @@ def generate(cfg: SampleConfig, output_dir: Path) -> GenerationResult:
     Raises:
         OSError: if the output directory or files cannot be written.
     """
-    rng = random.Random(cfg.seed)  # noqa: S311 - synthetic data, not security-sensitive
+    rng = random.Random(cfg.seed)  # noqa: S311  # nosec B311 - seeded synthetic data, not security-sensitive
     period = BillingPeriod(cfg.period.end_date, cfg.period.days)
     aws = AwsScenarioBuilder(cfg.aws, period, rng, cfg.days_per_month, cfg.metrics_period_days).build()
     azure = AzureScenarioBuilder(cfg.azure, period, rng, cfg.days_per_month, cfg.metrics_period_days).build()
