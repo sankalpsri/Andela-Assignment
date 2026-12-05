@@ -9,8 +9,10 @@ from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Any, BinaryIO, Protocol
 
-from app.core.enums import Provider, UploadKind
-from app.core.ingestion.models import NewUpload, Page, UploadSummary
+from app.core.enums import FindingStatus, Provider, UploadKind
+from app.core.findings.models import FindingDetail, FindingFilter, FindingView, NewAuditEvent, SavingsGroup, SpendTotal
+from app.core.ingestion.models import NewUpload, UploadSummary
+from app.core.paging import Page
 from app.core.records import FindingRecord, InventoryRecord, LineItemRecord, MetricRecord
 
 type RawRow = Mapping[str, Any]
@@ -156,6 +158,54 @@ class AnalysisRepositories(Protocol):
     @property
     def findings(self) -> FindingRepository:
         """Findings store."""
+        ...
+
+
+class FindingStore(Protocol):
+    """Reads and status changes of stored findings, and their append-only audit trail."""
+
+    def get(self, finding_id: int) -> FindingDetail | None:
+        """A finding with its audit trail, or None."""
+        ...
+
+    def list_page(self, filters: FindingFilter, limit: int, offset: int) -> Page[FindingView]:
+        """Filtered findings, largest savings first."""
+        ...
+
+    def set_status(
+        self, finding_id: int, allowed_from: frozenset[FindingStatus], to_status: FindingStatus, now: datetime
+    ) -> bool:
+        """Change the status only if it is still one of `allowed_from`; False when it was not."""
+        ...
+
+    def add_audit_event(self, event: NewAuditEvent) -> None:
+        """Append an audit entry."""
+        ...
+
+    def savings_groups(self) -> list[SavingsGroup]:
+        """Finding counts and savings grouped by currency, status, rule, provider and region."""
+        ...
+
+
+class SpendReader(Protocol):
+    """Billed spend aggregates."""
+
+    def spend_by_currency(self) -> list[SpendTotal]:
+        """Total billed cost and billed period per currency."""
+        ...
+
+
+class WorkflowRepositories(Protocol):
+    """Repositories available to the findings workflow and summary inside one unit of work."""
+
+    @property
+    def findings(self) -> FindingStore:
+        """Findings and audit trail."""
+        ...
+
+    @property
+    def spend(self) -> SpendReader:
+        """Spend aggregates."""
         ...
 
 

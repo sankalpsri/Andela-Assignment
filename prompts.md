@@ -229,3 +229,14 @@ Commit the working tree changes with a sensible message.
 ```
 
 **Outcome:** M3 committed.
+
+---
+
+## Turn 14 — 2026-12-05T21:33:36Z UTC / 2026-12-06 03:03:36 IST — Elapsed: 2h 39m
+
+```
+Let's start with M3
+Done when: All the new pytest cases for Findings workflow (approve/ignore/reopen, audit), summary API passes. Commit
+```
+
+**Outcome:** Treated as M4 (the done-criteria describe the findings workflow; M3 was already committed). Findings list/detail, approve/ignore/reopen via configured transitions with audit before/after and X-Actor, summary per currency, optional API key. Schema: findings.currency, audit_events.from_status/to_status. 164 tests passing (26 new), 99% coverage; ruff/mypy/bandit clean; docs updated; committed.

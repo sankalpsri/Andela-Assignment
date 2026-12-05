@@ -66,6 +66,7 @@ class FindingRecord:
     resource_id: str
     resource_type: ResourceType
     region: str | None
+    currency: str | None
     confidence: Confidence
     est_monthly_savings: Decimal
     evidence: tuple[str, ...]

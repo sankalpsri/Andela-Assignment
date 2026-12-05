@@ -8,9 +8,9 @@ No setting has a default in code: a missing value fails fast at startup.
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -18,6 +18,7 @@ from pydantic_settings import (
     YamlConfigSettingsSource,
 )
 
+from app.core.findings.config import FindingsConfig, SummaryConfig
 from app.core.rules.config import RulesConfig
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -49,6 +50,8 @@ class HttpSettings(_Group):
 
     correlation_id_header: str
     correlation_id_pattern: str
+    actor_header: str
+    actor_pattern: str
 
 
 class IngestionSettings(_Group):
@@ -78,6 +81,14 @@ class PaginationSettings(_Group):
     max_limit: int = Field(gt=0)
 
 
+class SecuritySettings(_Group):
+    """API authentication."""
+
+    api_key: SecretStr | None
+    api_key_header: str
+    anonymous_environments: frozenset[str]
+
+
 class Settings(BaseSettings):
     """Root settings object. Nested groups are added per milestone."""
 
@@ -102,6 +113,15 @@ class Settings(BaseSettings):
     ingestion: IngestionSettings
     pagination: PaginationSettings
     rules: RulesConfig
+    findings: FindingsConfig
+    summary: SummaryConfig
+    security: SecuritySettings
+
+    @model_validator(mode="after")
+    def _api_key_required_outside_anonymous_environments(self) -> Self:
+        if self.security.api_key is None and self.environment not in self.security.anonymous_environments:
+            raise ValueError(f"security.api_key must be set in environment '{self.environment}'")
+        return self
 
     @classmethod
     def settings_customise_sources(

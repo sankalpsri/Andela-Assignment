@@ -49,3 +49,11 @@ class FindingStatus(StrEnum):
     OPEN = "open"
     APPROVED = "approved"
     IGNORED = "ignored"
+
+
+class FindingAction(StrEnum):
+    """Human review actions; their allowed transitions are configuration (`findings.transitions`)."""
+
+    APPROVE = "approve"
+    IGNORE = "ignore"
+    REOPEN = "reopen"

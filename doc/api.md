@@ -1,7 +1,7 @@
 # API Overview
 
 The source of truth is the generated OpenAPI spec at `/docs` (Swagger) and `/openapi.json`.
-Base path: `/api/v1`. Errors use an RFC 7807-style body: `type`, `title`, `status`, `detail`, `correlation_id`.
+Base path: `/api/v1`. When `SECURITY__API_KEY` is set, every route except `/health` needs the `X-API-Key` header (401 otherwise). Errors use an RFC 7807-style body: `type`, `title`, `status`, `detail`, `correlation_id`.
 
 | Method | Path | Description | Feature doc |
 |---|---|---|---|
@@ -10,6 +10,10 @@ Base path: `/api/v1`. Errors use an RFC 7807-style body: `type`, `title`, `statu
 | GET | `/api/v1/uploads?limit=&offset=` | Newest first. Returns `{items, total, limit, offset}`. `limit` ≤ `PAGINATION__MAX_LIMIT`. | [ingestion](features/ingestion.md) |
 | GET | `/api/v1/uploads/{id}` | One upload | [ingestion](features/ingestion.md) |
 
+| GET | `/api/v1/findings?provider=&rule_id=&status=&confidence=&min_savings=&limit=&offset=` | Findings, largest savings first. `{items, total, limit, offset}`; each item has `currency` and `evidence`. | [findings-workflow](features/findings-workflow.md) |
+| GET | `/api/v1/findings/{id}` | `{finding, audit: [{action, from_status, to_status, actor, note, at}]}`, audit oldest first. 404 if unknown. | [findings-workflow](features/findings-workflow.md) |
+| POST | `/api/v1/findings/{id}/approve` · `/ignore` · `/reopen` | Header `X-Actor` (required, R12); optional body `{"note": "..."}`. Returns the finding with its audit trail. 409 when the transition isn't allowed from the current status; 422 for a missing actor, unknown action or note > 2000 chars. | [findings-workflow](features/findings-workflow.md) |
+| GET | `/api/v1/summary` | `{findings_by_status, currencies: [{currency, total_spend, period_start, period_end, potential_monthly_savings, approved_monthly_savings, breakdowns: {rule, provider, region: [{key, findings, monthly_savings}]}}]}`. Currencies are never added together (R10). | [findings-workflow](features/findings-workflow.md) |
 | POST | `/api/v1/analysis/run` | Run all enabled rules over everything uploaded and upsert the findings (re-runnable; status kept). Returns `{reference_date, resources_analyzed, findings_total, findings_by_rule: {rule_id: {high, suspected}}, failures: [{rule_id, resource_id, error}]}`. A failing rule never fails the request. 503 on database failure. | [rule-engine](features/rule-engine.md) |
 
 ### Upload errors

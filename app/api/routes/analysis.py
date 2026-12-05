@@ -14,7 +14,7 @@ router = APIRouter(prefix="/analysis", tags=["analysis"])
 
 def get_analysis_service(container: Annotated[Container, Depends(get_container)]) -> AnalysisService:
     """The analysis use-case service."""
-    return container.analysis_service
+    return container.services.analysis
 
 
 @router.post("/run", response_model=AnalysisReportRead, summary="Run all enabled rules and store the findings")

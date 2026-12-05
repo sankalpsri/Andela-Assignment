@@ -58,6 +58,8 @@
 | D10 | Backend-specific setup (SQLite `check_same_thread`, `PRAGMA foreign_keys=ON`, journal mode, creating the DB directory) is selected through a **dialect profile map**, not if/else. | Postgres needs no code change. Only the driver extra is needed: `uv sync --extra postgres` (psycopg). |
 | D11 | Tables are created with `metadata.create_all` in the FastAPI **lifespan** hook. | Alembic is deferred, as in PROJECT_PLAN §6. |
 | D12 | Constraint and index names follow a **naming convention** on the metadata. | Gives deterministic names on both backends and is ready for Alembic. |
+| D14 | **`findings.currency`** (2026-12-06, M4, R10). | Savings of different currencies are never added together in the summary. |
+| D15 | **`audit_events.from_status` and `to_status`** (2026-12-06, M4). | AGENTS.md §9 requires before and after on every audited action. |
 | D13 | **`uploads.provider` is optional** (2026-12-05, milestone review C2). It is NULL for mixed-provider inventory and metrics files, whose provider is read per row. `UploadCreate` still requires it for `billing` (`PROVIDER_REQUIRED_KINDS`). | `metrics.csv` mixes AWS and Azure rows |
 
 ## 3. Interfaces
@@ -83,3 +85,4 @@ All database errors leave the layer as `app.core.errors.PersistenceError`, with 
 |---|---|
 | 2026-12-05 | Initial data model (M1). |
 | 2026-12-05 | `uploads.provider` optional for mixed-provider files (C2). |
+| 2026-12-06 | `findings.currency`, `audit_events.from_status` / `to_status` (M4). No migrations yet (D11): recreate an existing database file. |

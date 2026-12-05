@@ -7,8 +7,9 @@ from sqlalchemy import Table, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.enums import UploadKind
-from app.core.ingestion.models import NewUpload, Page, UploadSummary
+from app.core.ingestion.models import NewUpload, UploadSummary
 from app.core.interfaces import NormalizedRecord, RecordSink, UploadRepository
+from app.core.paging import Page
 from app.db.base import Base
 from app.db.models import InventoryItem, LineItem, Metric, Upload
 from app.db.upsert import bulk_upsert

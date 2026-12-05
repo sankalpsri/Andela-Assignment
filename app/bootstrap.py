@@ -5,6 +5,8 @@ from functools import partial
 
 from app.config.ingestion import load_ingestion_config
 from app.config.settings import Settings
+from app.core.findings.service import FindingService
+from app.core.findings.summary import SummaryService
 from app.core.ingestion.classifier import ResourceTypeClassifier
 from app.core.ingestion.normalizer import MappedNormalizer
 from app.core.ingestion.readers import CsvReader, JsonReader
@@ -18,8 +20,19 @@ from app.core.rules.service import AnalysisService
 from app.core.time import SystemClock
 from app.db.analysis_repositories import SqlAnalysisRepositories
 from app.db.database import Database
+from app.db.finding_repositories import SqlWorkflowRepositories
 from app.db.repositories import SqlIngestionRepositories
 from app.db.unit_of_work import SqlUnitOfWork
+
+
+@dataclass(frozen=True)
+class Services:
+    """Use-case services exposed to the API."""
+
+    uploads: UploadService
+    analysis: AnalysisService
+    findings: FindingService
+    summary: SummaryService
 
 
 @dataclass(frozen=True)
@@ -29,8 +42,7 @@ class Container:
     settings: Settings
     database: Database
     clock: Clock
-    upload_service: UploadService
-    analysis_service: AnalysisService
+    services: Services
 
     def close(self) -> None:
         """Release resources held by the container."""
@@ -83,10 +95,15 @@ def build_container(settings: Settings) -> Container:
     database = Database(settings)
     database.create_schema()
     clock = SystemClock()
+    workflow = SqlUnitOfWork(database, SqlWorkflowRepositories)
     return Container(
         settings=settings,
         database=database,
         clock=clock,
-        upload_service=build_upload_service(settings, database),
-        analysis_service=build_analysis_service(settings, database, clock),
+        services=Services(
+            uploads=build_upload_service(settings, database),
+            analysis=build_analysis_service(settings, database, clock),
+            findings=FindingService(workflow, settings.findings.transitions, clock),
+            summary=SummaryService(workflow, settings.summary),
+        ),
     )

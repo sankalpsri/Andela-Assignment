@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.config.logging import get_logger
 from app.core.errors import (
+    AuthenticationError,
     CCOError,
     ConfigurationError,
     ConflictError,
@@ -22,6 +23,7 @@ PROBLEM_CONTENT_TYPE = "application/problem+json"
 
 _STATUS_BY_ERROR: dict[type[CCOError], HTTPStatus] = {
     ValidationError: HTTPStatus.UNPROCESSABLE_ENTITY,
+    AuthenticationError: HTTPStatus.UNAUTHORIZED,
     PayloadTooLargeError: HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     NotFoundError: HTTPStatus.NOT_FOUND,
     ConflictError: HTTPStatus.CONFLICT,

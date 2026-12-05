@@ -82,7 +82,16 @@ def _seed(database: Database) -> None:
         )
         session.add(finding)
         session.flush()
-        session.add(AuditEvent(finding_id=finding.id, action="approved", note="ok to delete", actor="alice"))
+        session.add(
+            AuditEvent(
+                finding_id=finding.id,
+                action="approve",
+                from_status=FindingStatus.OPEN,
+                to_status=FindingStatus.APPROVED,
+                note="ok to delete",
+                actor="alice",
+            )
+        )
 
 
 def test_tables_are_created(database: Database) -> None:
@@ -117,8 +126,10 @@ def test_one_row_per_table_round_trips(database: Database) -> None:
     assert finding.evidence == ["inventory state=available", "attached_to is empty"]
     assert finding.updated_at - finding.created_at < timedelta(seconds=5)
 
-    expected_audit = (finding.id, "approved", "alice", "ok to delete")
-    assert (audit.finding_id, audit.action, audit.actor, audit.note) == expected_audit
+    expected_audit = (finding.id, "approve", "alice", "ok to delete", FindingStatus.OPEN, FindingStatus.APPROVED)
+    assert (audit.finding_id, audit.action, audit.actor, audit.note, audit.from_status, audit.to_status) == (
+        expected_audit
+    )
 
 
 def test_enums_are_stored_as_their_values(database: Database) -> None:

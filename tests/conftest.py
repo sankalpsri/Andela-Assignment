@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.main import create_app
-from app.bootstrap import build_upload_service
+from app.bootstrap import Container, build_container, build_upload_service
 from app.config.settings import Settings
 from app.core.ingestion.service import UploadService
 from app.db.database import Database
@@ -46,3 +46,36 @@ SAMPLE_DIR = Path(__file__).resolve().parent.parent / "sample_data"
 def upload_service(settings: Settings, database: Database) -> UploadService:
     """Fully wired upload service on the temporary database."""
     return build_upload_service(settings, database)
+
+
+SAMPLE_UPLOADS = [
+    ("aws_billing.csv", "billing"),
+    ("azure_billing.csv", "billing"),
+    ("aws_inventory.json", "inventory"),
+    ("azure_inventory.json", "inventory"),
+    ("metrics.csv", "metrics"),
+]
+
+
+def upload_samples_and_analyze(client: TestClient, prefix: str, headers: dict[str, str] | None = None) -> None:
+    """Upload every sample file through the API and run the analysis."""
+    for name, kind in SAMPLE_UPLOADS:
+        files = {"file": (name, (SAMPLE_DIR / name).read_bytes())}
+        response = client.post(f"{prefix}/uploads", data={"kind": kind}, files=files, headers=headers)
+        assert response.status_code == 201, response.text
+    assert client.post(f"{prefix}/analysis/run", headers=headers).status_code == 200
+
+
+@pytest.fixture
+def analyzed_client(client: TestClient, settings: Settings) -> TestClient:
+    """API client over a database holding the samples and their 13 findings."""
+    upload_samples_and_analyze(client, settings.api_v1_prefix)
+    return client
+
+
+@pytest.fixture
+def container(settings: Settings) -> Iterator[Container]:
+    """A fully wired container on the temporary database; closed after the test."""
+    built = build_container(settings)
+    yield built
+    built.close()

@@ -27,3 +27,7 @@ class ConflictError(CCOError):
 
 class PersistenceError(CCOError):
     """A database operation failed."""
+
+
+class AuthenticationError(CCOError):
+    """Missing or invalid credentials."""

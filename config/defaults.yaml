@@ -21,6 +21,8 @@ logging:
 http:
   correlation_id_header: X-Request-ID
   correlation_id_pattern: "^[A-Za-z0-9._-]{1,128}$"   # inbound IDs not matching are replaced
+  actor_header: X-Actor          # who performs a finding action (R12); the dashboard sends the user name
+  actor_pattern: "^[A-Za-z0-9._@ -]{1,128}$"
 
 ingestion:
   schemas_file: config/ingestion_schemas.yaml   # relative to the project root
@@ -71,3 +73,18 @@ rules:
   old_snapshot:
     resource_types: [snapshot]
     max_age_days: 90
+
+findings:
+  transitions:                   # action -> allowed current statuses and the resulting status
+    approve: {from_statuses: [open], to_status: approved}
+    ignore: {from_statuses: [open], to_status: ignored}
+    reopen: {from_statuses: [approved, ignored], to_status: open}
+
+summary:
+  potential_statuses: [open, approved]   # findings counted in potential monthly savings
+  approved_statuses: [approved]          # findings counted in approved monthly savings
+
+security:
+  api_key: null                  # set SECURITY__API_KEY in the environment; never commit a key
+  api_key_header: X-API-Key
+  anonymous_environments: [dev, test]   # environments allowed to run without an API key

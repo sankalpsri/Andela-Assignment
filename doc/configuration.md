@@ -24,6 +24,14 @@ Settings fields have **no defaults in code**. A missing or invalid value stops s
 | `LOGGING__REDACTION_MASK` | str | `***` | Replacement text |
 | `HTTP__CORRELATION_ID_HEADER` | str | `X-Request-ID` | Header read and echoed for request tracing |
 | `HTTP__CORRELATION_ID_PATTERN` | regex | `^[A-Za-z0-9._-]{1,128}$` | Inbound IDs that don't match are replaced (prevents log injection) |
+| `HTTP__ACTOR_HEADER` | str | `X-Actor` | Header naming who approves, ignores or reopens a finding (R12) |
+| `HTTP__ACTOR_PATTERN` | regex | `^[A-Za-z0-9._@ -]{1,128}$` | Actors that don't match are rejected with 422 |
+| `SECURITY__API_KEY` | secret \| null | `null` | API key for every `/api/v1` route except health. Set it in the environment only; never commit it |
+| `SECURITY__API_KEY_HEADER` | str | `X-API-Key` | Header carrying the key |
+| `SECURITY__ANONYMOUS_ENVIRONMENTS` | list[str] | `dev`, `test` | `ENVIRONMENT` values allowed to run without a key; any other environment fails at startup without one |
+| `findings.transitions` | map action → `{from_statuses, to_status}` | approve: open→approved; ignore: open→ignored; reopen: approved/ignored→open | Allowed review transitions; every action must be listed |
+| `SUMMARY__POTENTIAL_STATUSES` | list | `open`, `approved` | Finding statuses counted in potential monthly savings |
+| `SUMMARY__APPROVED_STATUSES` | list | `approved` | Finding statuses counted in approved monthly savings |
 | `INGESTION__SCHEMAS_FILE` | path | `config/ingestion_schemas.yaml` | Export-format definitions (relative paths resolve from the project root) |
 | `INGESTION__MAX_UPLOAD_MB` | int > 0 | `50` | Upload size cap; larger files return 413 before parsing |
 | `INGESTION__CHUNK_SIZE` | int > 0 | `500` | Rows per bulk upsert; also the streaming chunk when analysis reads stored rows |

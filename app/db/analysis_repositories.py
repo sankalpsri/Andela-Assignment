@@ -17,7 +17,7 @@ from app.db.upsert import Row, bulk_upsert
 
 FINDING_KEY = ("rule_id", "provider", "resource_id")  # findings unique constraint
 # Refreshed on re-analysis; status and created_at are kept (human decisions survive re-runs).
-FINDING_UPDATES = ("resource_type", "region", "confidence", "est_monthly_savings", "evidence", "updated_at")
+FINDING_UPDATES = ("resource_type", "region", "currency", "confidence", "est_monthly_savings", "evidence", "updated_at")
 
 
 def _field_names(record_type: type[LineItemRecord] | type[InventoryRecord] | type[MetricRecord]) -> tuple[str, ...]:

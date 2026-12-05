@@ -3,11 +3,12 @@
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from app.api.errors import register_error_handlers
 from app.api.middleware import CorrelationIdMiddleware
-from app.api.routes import analysis, health, uploads
+from app.api.routes import analysis, findings, health, summary, uploads
+from app.api.security import require_api_key
 from app.bootstrap import build_container
 from app.config.logging import configure_logging, get_logger
 from app.config.settings import Settings, get_settings
@@ -48,8 +49,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(CorrelationIdMiddleware, settings=resolved.http)
     register_error_handlers(app)
     app.include_router(health.router, prefix=resolved.api_v1_prefix)
-    app.include_router(uploads.router, prefix=resolved.api_v1_prefix)
-    app.include_router(analysis.router, prefix=resolved.api_v1_prefix)
+    for router in (uploads.router, analysis.router, findings.router, summary.router):
+        app.include_router(router, prefix=resolved.api_v1_prefix, dependencies=[Depends(require_api_key)])
     return app
 
 

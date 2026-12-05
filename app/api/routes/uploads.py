@@ -19,7 +19,7 @@ router = APIRouter(prefix="/uploads", tags=["uploads"])
 
 def get_upload_service(container: Annotated[Container, Depends(get_container)]) -> UploadService:
     """The upload use-case service."""
-    return container.upload_service
+    return container.services.uploads
 
 
 ServiceDep = Annotated[UploadService, Depends(get_upload_service)]

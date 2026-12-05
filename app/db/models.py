@@ -110,6 +110,7 @@ class Finding(Base):
     resource_id: Mapped[str] = mapped_column(String(RESOURCE_ID_LEN))
     resource_type: Mapped[str] = mapped_column(String(SHORT_LEN))
     region: Mapped[str | None] = mapped_column(String(SHORT_LEN))
+    currency: Mapped[str | None] = mapped_column(String(CURRENCY_LEN))  # R10: savings are summed per currency
     est_monthly_savings: Mapped[Decimal] = mapped_column(decimal_type())
     confidence: Mapped[Confidence] = mapped_column(enum_type(Confidence))
     evidence: Mapped[list[str]] = mapped_column(json_type(), default=list)
@@ -129,6 +130,8 @@ class AuditEvent(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     finding_id: Mapped[int] = mapped_column(ForeignKey("findings.id", ondelete="CASCADE"), index=True)
     action: Mapped[str] = mapped_column(String(SHORT_LEN))
+    from_status: Mapped[FindingStatus] = mapped_column(enum_type(FindingStatus))  # before (AGENTS §9)
+    to_status: Mapped[FindingStatus] = mapped_column(enum_type(FindingStatus))  # after
     note: Mapped[str | None] = mapped_column(Text)
     actor: Mapped[str] = mapped_column(String(MEDIUM_LEN))
     at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)

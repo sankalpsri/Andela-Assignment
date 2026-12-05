@@ -51,13 +51,3 @@ class UploadReport:
     skipped_rows: int
     rejected_rows: int
     rejected_samples: tuple[RejectedRow, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class Page[T]:
-    """One page of a list query."""
-
-    items: tuple[T, ...]
-    total: int
-    limit: int
-    offset: int

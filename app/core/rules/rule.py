@@ -46,6 +46,7 @@ class EvidenceRule:
             resource_id=profile.resource_id,
             resource_type=profile.resource_type,
             region=profile.region,
+            currency=profile.currency,
             confidence=verdict.confidence,
             est_monthly_savings=savings,
             evidence=(*verdict.evidence, _cost_evidence(profile, savings)),

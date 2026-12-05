@@ -10,9 +10,10 @@ import structlog
 
 from app.core.errors import ConflictError, NotFoundError, PayloadTooLargeError, ValidationError
 from app.core.field_limits import LONG_LEN
-from app.core.ingestion.models import NewUpload, Page, UploadReport, UploadRequest, UploadSummary
+from app.core.ingestion.models import NewUpload, UploadReport, UploadRequest, UploadSummary
 from app.core.ingestion.registry import NormalizerRegistry, ReaderRegistry
 from app.core.interfaces import IngestionRepositories, NormalizedRecord, Normalizer, RawRow, RecordSink, UnitOfWork
+from app.core.paging import Page
 from app.core.records import RejectedRow
 
 logger = structlog.stdlib.get_logger(__name__)  # core logs via structlog only (no app.config import)
