@@ -1,0 +1,15 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+### Added
+- Project scaffold: uv (`pyproject.toml`, `uv.lock`), pinned `requirements.txt` / `requirements-dev.txt`, `.gitignore`, `.env.example`, README stub.
+- FastAPI app factory with `GET /api/v1/health`; typed settings (`app/config/settings.py`); pytest test for health.
+- `ARCHITECTURE.md` (verbatim brief), `doc/risks.md` (risk register), `scripts/elapsed.py`.
+### Changed
+- `.timer_start` re-based to the first user message timestamp (2026-12-05T18:54:15.843Z).
+- `AGENTS.md` engineering standards and agent operating rules.
+- `doc/` structure: index, architecture, configuration, API, security, feature template, ADR 0001.
+- `prompts.md` audit log and `.timer_start`.
+- `doc/PROJECT_PLAN.md`: approved MVP plan (uv, FastAPI, SQLite, Streamlit; 4 rules; generate-only remediation).

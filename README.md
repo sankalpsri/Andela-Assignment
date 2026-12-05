@@ -1,0 +1,29 @@
+# Cloud Cost Optimizer & Remediation Engine
+
+FinOps tool. It ingests AWS and Azure billing exports (CSV/JSON), finds orphaned resources (unattached disks, idle public IPs, idle VMs, old snapshots) and **generates** the CLI commands and SDK code that decommission them. Commands are produced, never run; dry-run is the default and a snapshot is taken first.
+
+> **Status:** scaffold only (M1 in progress). The only endpoint is `GET /api/v1/health`.
+
+## Quick start (uv)
+```powershell
+python -m pip install --user uv     # once, if uv is not installed
+python -m uv sync                   # creates .venv from uv.lock
+copy .env.example .env              # optional; defaults work as-is
+python -m uv run uvicorn app.api.main:app --port 8000
+```
+- Health: http://127.0.0.1:8000/api/v1/health
+- OpenAPI UI: http://127.0.0.1:8000/docs
+
+## Tests
+```powershell
+python -m uv run pytest
+```
+
+## Without uv
+`pip install -r requirements-dev.txt`. These files are exported from `uv.lock` with exact pins. Regenerate them with `uv export` (see [doc/configuration.md](doc/configuration.md)).
+
+## Docs
+- [ARCHITECTURE.md](ARCHITECTURE.md): the original brief, verbatim
+- [AGENTS.md](AGENTS.md): engineering standards
+- [doc/](doc/README.md): the plan, architecture, configuration, API, risks and feature docs
+- [prompts.md](prompts.md): prompt audit log

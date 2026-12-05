@@ -1,0 +1,117 @@
+# Prompt Audit Log
+
+Project: Cloud Cost Optimizer & Remediation Engine
+Clock source: session transcript timestamps (system clock) of each user message.
+Elapsed Time is measured from the first message: **2026-12-05T18:54:15Z UTC** (stored in `.timer_start`; compute with `python scripts/elapsed.py`).
+MVP goal 4–6h, hard cap 16h.
+
+---
+
+## Turn 1 — 2026-12-05T18:54:15Z UTC / 2026-12-06 00:24:15 IST — Elapsed: 0h 00m
+
+```
+Lead Architect mode: ON. We are building a Python-based, API-first "Cloud Cost Optimizer & Remediation Engine" using a free database and a dashboard.
+Rules:
+	● No Manual Edits: You provide all logic and fixes. I will not edit any code.
+	● Audit Log: You must maintain a file named prompts.md. After every turn, update that file (or provide the text block) with the prompt I just used.
+	● Time-Check: Start a timer. Goal is an MVP in 4-6 hours (Max window: 16h). Report 'Elapsed Time' at the end of every response. Acknowledge and let's start.
+```
+
+---
+
+## Turn 2 — 2026-12-05T18:55:30Z UTC / 2026-12-06 00:25:30 IST — Elapsed: 0h 01m
+
+```
+I want you to create an AGETNS.md file which primarily should contain all the best practices and additionally the followings:
+
+* Do not create GOD classes
+* Follow SOLID Principles
+* Ensure modularity, extensibility, interface based programming
+* Avoid unnecessary if-else and switch statements
+* System timelines are configurations not constants and no hardcoding in the code, everything should go into configurations
+* Proper exception handling and logging for each function and class
+* Create a doc folder which should contain documentation for each feature which should be always updated based on each changes
+* Mandatory a pre-implementation assesment
+
+Also, include anything which is missing from the following list:
+- [ ] Code follows the approved architecture.
+- [ ] Naming conventions and type hints are followed.
+- [ ] No unnecessary code duplication.
+- [ ] Appropriate structured logging is implemented.
+- [ ] Exceptions are handled at the correct layer.
+- [ ] Sensitive information is not logged.
+- [ ] Input validation is implemented.
+- [ ] Resources are released correctly.
+- [ ] Algorithm complexity is reviewed.
+- [ ] Security vulnerabilities are addressed.
+- [ ] Timeouts and retries are implemented wherever applicable.
+```
+
+---
+
+## Turn 3 — 2026-12-05T19:28:04Z UTC / 2026-12-06 00:58:04 IST — Elapsed: 0h 33m
+
+```
+Let's create the plan for the Project with following details:
+Project: Cloud Cost Optimizer & Remediation Engine
+Focus: FinOps. Build an application that ingests AWS/Azure billing exports (JSON/CSV) to identify
+"orphaned" resources (e.g., unattached disks, idle VMs). The tool must generate the specific CLI
+commands or API logic required to decommission the waste
+
+Done when: I'm happy with the plan
+```
+
+**Clarifications given during planning:**
+- 2026-12-05T19:29:36Z UTC / 2026-12-06 00:59:36 IST — Elapsed: 0h 35m — Detection data: "Billing export only" (later revised, see below)
+- Remediation: "Generate only (Recommended)"
+
+**Plan feedback (on "FastAPI") — 2026-12-05T19:36:30Z UTC / 2026-12-06 01:06:30 IST — Elapsed: 0h 42m:**
+```
+Also use UV for managing dependencies and venv
+
+Include anything from below if missing ask me if you have any confusion or conflicts:
+
+| Requirement | Feature |
+| Ingest AWS/Azure billing exports (CSV/JSON) | Upload API + per-provider normalizers into one FOCUS-inspired schema |
+| Identify orphaned resources | Rule engine: unattached disks, idle public IPs, idle VMs, old snapshots |
+| Generate decommission CLI/API logic | Command templates per provider; dry-run default; snapshot-first; approved-only script export |
+| Python, API-first | FastAPI under /api/v1, OpenAPI at /docs; dashboard is an API client only |
+| Free database | SQLite via SQLAlchemy; Postgres by changing DATABASE_URL |
+| Dashboard | Streamlit: savings KPIs, findings, approve/ignore, script download |
+
+## 3. Architecture
+Upload → Normalizer (AWS | Azure) → DB → Rule engine → Findings → Human approval → Script generator
+Layers: app/api (routes) · app/core (pure logic, no web/DB imports) · app/db · app/schemas · dashboard/ · tests/
+
+## 4. Data model
+- uploads(id, provider, kind[billing|inventory|metrics], filename, row_count, uploaded_at)
+- line_items(id, upload_id, provider, resource_id, resource_type, service_name, region, usage_type, charge_period_start, billed_cost, currency)
+- inventory(provider, resource_id, resource_type, state, attached_to, created_at)
+- metrics(provider, resource_id, avg_cpu_pct, period_days)
+- findings(id, rule_id, provider, resource_id, est_monthly_savings, confidence[high|suspected], evidence, status[open|approved|ignored])
+- audit_events(id, finding_id, action, note, at)
+```
+
+**Conflict resolutions — 2026-12-05T19:37:34Z UTC / 2026-12-06 01:07:34 IST — Elapsed: 0h 43m:**
+- Data inputs: "Billing + optional inventory/metrics (Recommended)"
+- Rules: "Drop idle load balancers (Recommended)"
+
+**Outcome:** Plan approved, saved to `doc/PROJECT_PLAN.md`.
+
+---
+
+## Turn 4 — 2026-12-05T19:50:37Z UTC / 2026-12-06 01:20:37 IST — Elapsed: 0h 56m
+
+```
+Tasks for this turn:
+1. Before writing code, list any risks or ambiguities you see in the docs/project_plan.md and how you propose to resolve them. Do not change the design without telling me.
+2. Save the brief verbatim as ARCHITECTURE.md.
+3. Create the folder structure from section 3, requirements.txt (pinned versions), .gitignore, .env.example (DATABASE_URL=sqlite:///./data/app.db), a README stub, and a FastAPI app with GET /api/v1/health only.
+4. Add one pytest test for /health.
+5. In prompts.md, record each prompt with a real timestamp from the system clock, and compute Elapsed Time from the timestamp of my first message. Do not estimate it.
+6. git init and commit.
+Done when: the app starts with uvicorn, /health returns 200, and pytest passes. Show me the outputs.
+No feature code yet.
+```
+
+**Outcome:** risk register `doc/risks.md`; `ARCHITECTURE.md` (verbatim brief); scaffold with uv + pinned requirements; `GET /api/v1/health`; 1 pytest test passing; git init + initial commit.

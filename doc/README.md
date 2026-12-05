@@ -1,0 +1,21 @@
+# Documentation Index
+
+Cloud Cost Optimizer & Remediation Engine. The rules for keeping these docs current are in [../AGENTS.md](../AGENTS.md) §13.
+
+| Doc | Purpose |
+|---|---|
+| [PROJECT_PLAN.md](PROJECT_PLAN.md) | Approved MVP plan and milestones |
+| [risks.md](risks.md) | Risk & ambiguity register (proposals awaiting approval) |
+| [architecture.md](architecture.md) | Layers, components, data flow |
+| [configuration.md](configuration.md) | Every configuration key |
+| [api.md](api.md) | REST API overview |
+| [security.md](security.md) | Secrets, IAM, threat notes |
+| [features/](features/) | One doc per feature (start from `_TEMPLATE.md`) |
+| [adr/](adr/) | Architecture Decision Records |
+| [CHANGELOG.md](CHANGELOG.md) | Change history |
+
+## Features
+_None implemented yet. Add a row here for each new feature doc._
+
+| Feature | Doc | Status |
+|---|---|---|
