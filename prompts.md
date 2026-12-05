@@ -162,3 +162,13 @@ Done when: the script runs and prints a summary of what it planted. Commit.
 ```
 
 **Outcome:** `scripts/generate_samples.py` + `config/sample_data.yaml` write `sample_data/` (13 planted findings, 15 decoys, expected_findings.json); deterministic; 15 tests passing.
+
+---
+
+## Turn 8 — 2026-12-05T20:43:46Z UTC / 2026-12-06 02:13:46 IST — Elapsed: 1h 49m
+
+```
+Yes, add it
+```
+
+**Outcome:** `.gitattributes` forcing LF (CRLF only for .ps1/.bat/.cmd); repo renormalized; fresh clone verified byte-identical to generator output.

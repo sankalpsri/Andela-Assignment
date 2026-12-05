@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pydantic `Create`/`Read` schemas for every table in `app/schemas/`. New settings `DATABASE_ECHO`, `DATABASE_POOL_PRE_PING`, `SQLITE_JOURNAL_MODE`. Optional `postgres` extra (psycopg).
 - Sample data generator (`scripts/generate_samples.py`, `config/sample_data.yaml`). It writes `sample_data/` with 13 planted findings, 15 decoys and `expected_findings.json`. Seeded and byte-reproducible.
 ### Changed
+- `.gitattributes` forces LF line endings (CRLF only for Windows scripts), so committed sample files match the generator's output byte for byte on every OS.
 - Plan revised with the approved risks R1 (disk heuristic only for IO-metered types), R4b (VM terminate/delete step commented out, high confidence only), R6 (line-item upsert on a natural key) and R12 (`actor` on audit events).
 - `.timer_start` re-based to the first user message timestamp (2026-12-05T18:54:15.843Z).
 - `AGENTS.md` engineering standards and agent operating rules.

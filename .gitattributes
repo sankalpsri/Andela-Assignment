@@ -1,0 +1,14 @@
+# Normalize line endings: LF in the repo and in every working copy (Windows included),
+# so generated sample files stay byte-identical to the generator's output.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary
+*.png binary
+*.jpg binary
+*.db binary
+*.sqlite3 binary
