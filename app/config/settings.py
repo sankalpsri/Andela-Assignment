@@ -18,6 +18,8 @@ from pydantic_settings import (
     YamlConfigSettingsSource,
 )
 
+from app.core.rules.config import RulesConfig
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_FILE_ENV = "APP_CONFIG_FILE"
 DEFAULT_CONFIG_FILE = PROJECT_ROOT / "config" / "defaults.yaml"
@@ -99,6 +101,7 @@ class Settings(BaseSettings):
     http: HttpSettings
     ingestion: IngestionSettings
     pagination: PaginationSettings
+    rules: RulesConfig
 
     @classmethod
     def settings_customise_sources(

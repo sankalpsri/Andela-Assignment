@@ -23,3 +23,4 @@ Add a row here for each new feature doc.
 | Data model (persistence) | [features/data-model.md](features/data-model.md) | Done |
 | Sample data generator | [features/sample-data.md](features/sample-data.md) | Done |
 | Ingestion (uploads) | [features/ingestion.md](features/ingestion.md) | Done |
+| Rule engine (analysis) | [features/rule-engine.md](features/rule-engine.md) | Done |

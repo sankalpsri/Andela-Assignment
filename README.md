@@ -2,7 +2,7 @@
 
 FinOps tool. It ingests AWS and Azure billing exports (CSV/JSON), finds orphaned resources (unattached disks, idle public IPs, idle VMs, old snapshots) and **generates** the CLI commands and SDK code that decommission them. Commands are produced, never run; dry-run is the default and a snapshot is taken first.
 
-> **Status:** M2 done. Upload billing, inventory and metrics files with `POST /api/v1/uploads` (see [doc/api.md](doc/api.md)). The rule engine (M3) is next.
+> **Status:** M3 done. Upload billing, inventory and metrics files with `POST /api/v1/uploads`, then run `POST /api/v1/analysis/run` to detect waste (see [doc/api.md](doc/api.md)). The findings workflow (M4) is next.
 
 ## Quick start (uv)
 ```powershell

@@ -7,7 +7,7 @@ from fastapi import FastAPI
 
 from app.api.errors import register_error_handlers
 from app.api.middleware import CorrelationIdMiddleware
-from app.api.routes import health, uploads
+from app.api.routes import analysis, health, uploads
 from app.bootstrap import build_container
 from app.config.logging import configure_logging, get_logger
 from app.config.settings import Settings, get_settings
@@ -49,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(health.router, prefix=resolved.api_v1_prefix)
     app.include_router(uploads.router, prefix=resolved.api_v1_prefix)
+    app.include_router(analysis.router, prefix=resolved.api_v1_prefix)
     return app
 
 

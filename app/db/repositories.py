@@ -1,26 +1,17 @@
 """SQLAlchemy implementations of the core ingestion ports."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import asdict
-from typing import Any
 
 from sqlalchemy import Table, func, select, update
-from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from app.core.enums import UploadKind
-from app.core.errors import ConfigurationError
 from app.core.ingestion.models import NewUpload, Page, UploadSummary
 from app.core.interfaces import NormalizedRecord, RecordSink, UploadRepository
 from app.db.base import Base
 from app.db.models import InventoryItem, LineItem, Metric, Upload
-
-# Dialects with INSERT ... ON CONFLICT DO UPDATE support (portable upsert without if/else).
-type UpsertInsert = sqlite.Insert | postgresql.Insert
-_UPSERT_INSERTS: dict[str, Callable[[Table], UpsertInsert]] = {
-    "sqlite": sqlite.insert,
-    "postgresql": postgresql.insert,
-}
+from app.db.upsert import bulk_upsert
 
 
 def _to_summary(upload: Upload) -> UploadSummary:
@@ -86,23 +77,10 @@ class SqlRecordSink:
         Raises:
             ConfigurationError: if the database dialect has no upsert support registered.
         """
-        if not records:
-            return 0
-        rows = list({self._key(row): row for row in ({**asdict(r), "upload_id": upload_id} for r in records)}.values())
-        statement = self._insert()(self._table).values(rows)
-        updates = {column: statement.excluded[column] for column in rows[0] if column not in self._keys}
-        self._session.execute(statement.on_conflict_do_update(index_elements=list(self._keys), set_=updates))
-        return len(rows)
-
-    def _key(self, row: dict[str, Any]) -> tuple[Any, ...]:
-        return tuple(row[column] for column in self._keys)
-
-    def _insert(self) -> Callable[[Table], UpsertInsert]:
-        dialect = self._session.get_bind().dialect.name
-        insert = _UPSERT_INSERTS.get(dialect)
-        if insert is None:
-            raise ConfigurationError(f"bulk upsert is not supported for database dialect '{dialect}'")
-        return insert
+        rows = [{**asdict(record), "upload_id": upload_id} for record in records]
+        columns = rows[0].keys() if rows else ()
+        updates = [column for column in columns if column not in self._keys]
+        return bulk_upsert(self._session, self._table, rows, self._keys, updates)
 
 
 LINE_ITEM_KEY = ("provider", "resource_id", "usage_type", "charge_period_start")  # uq_line_items_natural_key

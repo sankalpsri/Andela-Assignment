@@ -32,3 +32,42 @@ ingestion:
 pagination:
   default_limit: 50
   max_limit: 200
+
+rules:
+  enabled: [unattached_disk, idle_public_ip, idle_vm, old_snapshot]
+  reference_date: null           # null = latest billed day in the data (G1); e.g. 2026-11-30 to pin it
+  days_per_month: 30             # est_monthly_savings = average daily cost x days_per_month
+  savings_window_days: 30        # average daily cost is taken over the last N days before the reference date
+  active_within_days: 3          # billed resources with no charge in the last N days are treated as deleted
+  resource_group_patterns:       # G4: first capture group is the resource group
+    azure: "(?i)/resourcegroups/([^/]+)/"
+  unattached_disk:
+    resource_types: [disk]
+    unattached_states: [available, unattached]
+    min_active_days: 30          # billing heuristic: storage billed at least this many days
+    io_metered_usage_patterns:   # R1: only these disk types bill IO, so "zero IO" means something
+      aws: ['(^|-)EBS:VolumeUsage$']   # magnetic "standard" volumes
+    io_usage_patterns:
+      aws: ['(^|-)EBS:VolumeIOUsage']
+  idle_public_ip:
+    resource_types: [public_ip]
+    unattached_states: [available, unattached, unassociated]
+    idle_usage_patterns: ['(^|-)(PublicIPv4|ElasticIP):IdleAddress$']
+    in_use_usage_patterns: ['(^|-)(PublicIPv4|ElasticIP):InUseAddress$']
+    min_idle_days: 7
+    group_peer_types: [vm]       # C4: an IP in a resource group with none of these billed is suspected
+  idle_vm:
+    resource_types: [vm]
+    cpu_threshold_pct: 5.0
+    min_period_days: 14
+    min_active_days: 14
+    min_hours_per_day: 20
+    max_network_gb_per_day: 0.1
+    compute_usage_patterns:
+      aws: ['(^|-)BoxUsage']
+      azure: ['.*']
+    network_usage_patterns:      # providers without an entry skip the billing heuristic (E2)
+      aws: ['(^|-)DataTransfer-Out-Bytes$']
+  old_snapshot:
+    resource_types: [snapshot]
+    max_age_days: 90

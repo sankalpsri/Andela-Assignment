@@ -74,7 +74,7 @@ Indexes: `line_items(resource_id)`, `line_items(upload_id)`, `findings(status)`,
 
 | Rule | `high` confidence (inventory/metrics or explicit signal) | `suspected` (billing heuristic) |
 |---|---|---|
-| `unattached_disk` | Inventory has `attached_to` empty, or state `available`/`Unattached` | **Only for IO-metered disk types** (AWS magnetic `standard`, Azure Standard HDD/SSD), matched by `rules.unattached_disk.io_metered_usage_patterns`: storage charged on ≥ `min_active_days` with zero IO/transaction usage. Other disk types need inventory (R1). |
+| `unattached_disk` | Inventory has `attached_to` empty, or state `available`/`Unattached` | **Only for IO-metered disk types** (AWS magnetic `standard`, Azure Standard HDD/SSD), matched by `rules.unattached_disk.io_metered_usage_patterns`: storage charged on ≥ `min_active_days` with zero IO/transaction usage. Other disk types need inventory (R1). *M3 (E1): Azure ships with no pattern, because `MeterSubCategory` doesn't separate storage from transactions; see features/rule-engine.md.* |
 | `idle_public_ip` | AWS `PublicIPv4:IdleAddress` (or legacy `ElasticIP:IdleAddress`) line item, or inventory `attached_to` empty | Azure public IP in a resource group with no billed VM (C4; the resource group is parsed from the ARM ID, G4) |
 | `idle_vm` | Metrics `avg_cpu_pct` < `cpu_threshold_pct` over ≥ `min_period_days` while the VM is billed | Compute ≥ `min_hours_per_day` with network out ≤ `max_network_gb` |
 | `old_snapshot` | Inventory `created_at` older than `max_age_days` | Billed continuously since first seen ≥ `max_age_days` |

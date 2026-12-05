@@ -22,12 +22,12 @@ Upload ─► Reader (CSV|JSON) ─► Normalizer (AWS CUR | Azure cost | descri
 ## Layers
 | Path | Contents |
 |---|---|
-| `app/api/` | Routes (`health`, `uploads`), pagination, dependencies, `CorrelationIdMiddleware`, RFC 7807 error handlers (`errors.py`) |
-| `app/core/` | `enums`, `records` (normalized data), `interfaces` (Protocols), `errors`, `time`. `ingestion/` (schema config, readers, `MappedNormalizer`, `ResourceTypeClassifier`, registries, `UploadService`). Rules, remediation and the other services come in later milestones. **No framework imports.** |
-| `app/db/` | `Database` (engine, `session_scope` unit of work, dialect profiles), ORM `models`, portable `types`, `repositories` (uploads, bulk-upsert record sinks), `unit_of_work` (`SqlUnitOfWork`) |
+| `app/api/` | Routes (`health`, `uploads`, `analysis`), pagination, dependencies, `CorrelationIdMiddleware`, RFC 7807 error handlers (`errors.py`) |
+| `app/core/` | `enums`, `records` (normalized data), `interfaces` (Protocols), `errors`, `time`. `ingestion/` (schema config, readers, `MappedNormalizer`, `ResourceTypeClassifier`, registries, `UploadService`). `rules/` (`UsageAggregator`, resource profiles, evidence strategies, `EvidenceRule`, rule catalog, `RuleEngine`, `AnalysisService`). Remediation and the findings workflow come in later milestones. **No framework imports.** |
+| `app/db/` | `Database` (engine, `session_scope` unit of work, dialect profiles), ORM `models`, portable `types`, `upsert` (portable bulk upsert), `repositories` (uploads, record sinks), `analysis_repositories` (data source, findings), `unit_of_work` (generic `SqlUnitOfWork[T]`) |
 | `app/schemas/` | Pydantic `Create`/`Read` DTOs |
 | `app/config/` | `settings.py` (typed, YAML defaults), `logging.py` (structlog), `ingestion.py` (loads `config/ingestion_schemas.yaml`) |
-| `app/bootstrap.py` | Composition root (`Container`: settings, database, clock, upload service) |
+| `app/bootstrap.py` | Composition root (`Container`: settings, database, clock, upload service, analysis service) |
 | `dashboard/` | Streamlit app (M6) |
 | `scripts/` | `generate_samples.py` + `sample_generator/`, `elapsed.py` |
 
@@ -37,6 +37,9 @@ Upload ─► Reader (CSV|JSON) ─► Normalizer (AWS CUR | Azure cost | descri
 - Tables are created at startup by `build_container`.
 - Ingestion writes through core ports (`UnitOfWork`, `UploadRepository`, `RecordSink`) implemented in `app/db`. One upload is one transaction. Rows are bulk-upserted (`INSERT … ON CONFLICT DO UPDATE`, chosen per dialect from a map) on the natural key, so overlapping exports don't duplicate (R6).
 - Data model: [features/data-model.md](features/data-model.md). Ingestion: [features/ingestion.md](features/ingestion.md).
+
+## Analysis
+`AnalysisService.run()` streams line items, inventory and metrics into per-resource profiles (one O(n) pass, dict joins), runs each enabled rule over the profiles of its resource types, and upserts findings on `(rule_id, provider, resource_id)` keeping status and `created_at`. A rule is an ordered chain of evidence strategies; the first strategy with an opinion decides. Details: [features/rule-engine.md](features/rule-engine.md).
 
 ## Findings lifecycle
 `open → approved`, `open → ignored`, `approved → open`, `ignored → open`. Transitions are a configured map, and every transition writes an `audit_events` row with its actor (R12). Only `approved` findings are exported in remediation scripts.

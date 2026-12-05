@@ -12,7 +12,7 @@ from app.core.errors import ConflictError, NotFoundError, PayloadTooLargeError, 
 from app.core.field_limits import LONG_LEN
 from app.core.ingestion.models import NewUpload, Page, UploadReport, UploadRequest, UploadSummary
 from app.core.ingestion.registry import NormalizerRegistry, ReaderRegistry
-from app.core.interfaces import NormalizedRecord, Normalizer, RawRow, RecordSink, UnitOfWork
+from app.core.interfaces import IngestionRepositories, NormalizedRecord, Normalizer, RawRow, RecordSink, UnitOfWork
 from app.core.records import RejectedRow
 
 logger = structlog.stdlib.get_logger(__name__)  # core logs via structlog only (no app.config import)
@@ -55,7 +55,7 @@ class UploadService:
 
     def __init__(
         self,
-        unit_of_work: UnitOfWork,
+        unit_of_work: UnitOfWork[IngestionRepositories],
         readers: ReaderRegistry,
         normalizers: NormalizerRegistry,
         limits: IngestionLimits,

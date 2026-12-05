@@ -1,7 +1,7 @@
 """Extension points (ports) of the core. Implementations are wired in `app/bootstrap.py`.
 
-Only interfaces needed by implemented milestones are declared here (YAGNI): rule/evidence and
-remediation-generator interfaces are added with M3 and M5, next to their domain types.
+Rule and evidence-strategy interfaces live next to their domain types in `app/core/rules/base.py`;
+remediation-generator interfaces come with M5.
 """
 
 from collections.abc import Iterator, Mapping, Sequence
@@ -11,7 +11,7 @@ from typing import Any, BinaryIO, Protocol
 
 from app.core.enums import Provider, UploadKind
 from app.core.ingestion.models import NewUpload, Page, UploadSummary
-from app.core.records import InventoryRecord, LineItemRecord, MetricRecord
+from app.core.records import FindingRecord, InventoryRecord, LineItemRecord, MetricRecord
 
 type RawRow = Mapping[str, Any]
 type NormalizedRecord = LineItemRecord | InventoryRecord | MetricRecord
@@ -117,9 +117,51 @@ class IngestionRepositories(Protocol):
         ...
 
 
-class UnitOfWork(Protocol):
-    """Opens a transaction: commit on success, roll back on any error."""
+class AnalysisDataSource(Protocol):
+    """Read access to everything ingested (streamed; the caller aggregates)."""
 
-    def __call__(self) -> AbstractContextManager[IngestionRepositories]:
+    def line_items(self) -> Iterator[LineItemRecord]:
+        """All billing line items."""
+        ...
+
+    def inventory(self) -> Iterator[InventoryRecord]:
+        """All inventory records."""
+        ...
+
+    def metrics(self) -> Iterator[MetricRecord]:
+        """All utilization metrics."""
+        ...
+
+
+class FindingRepository(Protocol):
+    """Persistence of findings produced by analysis."""
+
+    def upsert(self, findings: Sequence[FindingRecord], now: datetime) -> int:
+        """Insert new findings and refresh existing ones, keeping their status and creation time.
+
+        Returns:
+            The number of findings written.
+        """
+        ...
+
+
+class AnalysisRepositories(Protocol):
+    """Repositories available to analysis inside one unit of work."""
+
+    @property
+    def data(self) -> AnalysisDataSource:
+        """Ingested data."""
+        ...
+
+    @property
+    def findings(self) -> FindingRepository:
+        """Findings store."""
+        ...
+
+
+class UnitOfWork[T](Protocol):
+    """Opens a transaction exposing repositories `T`: commit on success, roll back on any error."""
+
+    def __call__(self) -> AbstractContextManager[T]:
         """Enter a transactional scope."""
         ...

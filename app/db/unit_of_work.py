@@ -1,21 +1,22 @@
 """Unit of work over `Database.session_scope` (commit on success, rollback + PersistenceError on failure)."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
-from app.core.interfaces import IngestionRepositories
+from sqlalchemy.orm import Session
+
 from app.db.database import Database
-from app.db.repositories import SqlIngestionRepositories
 
 
-class SqlUnitOfWork:
-    """`UnitOfWork` implementation: one SQLAlchemy session per call."""
+class SqlUnitOfWork[T]:
+    """`UnitOfWork[T]` implementation: one SQLAlchemy session per call, repositories built from it."""
 
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: Database, repositories: Callable[[Session], T]) -> None:
         self._database = database
+        self._repositories = repositories
 
     @contextmanager
-    def __call__(self) -> Iterator[IngestionRepositories]:
-        """Open a transaction exposing the ingestion repositories."""
+    def __call__(self) -> Iterator[T]:
+        """Open a transaction exposing the repositories."""
         with self._database.session_scope() as session:
-            yield SqlIngestionRepositories(session)
+            yield self._repositories(session)

@@ -20,7 +20,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - ADR 0002 (inputs, confidence model, generate-only remediation).
 - Sample data: extra billing columns (AWS usage amount, currency, line-item type and monthly Tax lines; Azure meter sub-category, quantity, billing currency), plus `aws_billing.json` and `azure_billing.json` (Usage Details API shape).
 - Ingestion (M2): `POST /api/v1/uploads`, `GET /api/v1/uploads`, `GET /api/v1/uploads/{id}`. CSV/JSON readers, one config-driven normalizer for 7 export formats (`config/ingestion_schemas.yaml`) with auto-detection, resource-type classification, Azure ID lower-casing, row skip and reject reporting, SHA-256 duplicate guard and bulk upsert on natural keys (R6). New settings `INGESTION__*` and `PAGINATION__*`. `PayloadTooLargeError` (413).
+- Rule engine (M3): `POST /api/v1/analysis/run`. `UsageAggregator` (per-resource profiles, G1 reference date, G4 resource groups), 8 evidence strategies, the rules `unattached_disk`, `idle_public_ip`, `idle_vm` and `old_snapshot` composed in a rule catalog, `RuleEngine` with per-resource failure isolation, `AnalysisService` with findings upsert that keeps status. New settings `rules.*`. The samples produce exactly the 13 expected findings.
 ### Changed
+- `UnitOfWork` and `SqlUnitOfWork` are generic over their repositories; the bulk upsert moved to `app/db/upsert.py` and is shared by ingestion and findings.
+- Rule-engine deviations from PROJECT_PLAN §5 (see `doc/features/rule-engine.md` E1–E4): no Azure IO-metered disk patterns by default, the VM billing heuristic only runs where a network usage pattern is configured, and resources no longer billed are skipped.
 - `uploads.provider` is optional for mixed-provider inventory and metrics files. It is still required for billing (C2).
 - AGENTS.md, architecture.md, configuration.md, PROJECT_PLAN.md and ADR 0001 aligned with the approved `app/` layout, a bare `DATABASE_URL` and the milestone-review decisions.
 - `.gitattributes` forces LF line endings (CRLF only for Windows scripts), so committed sample files match the generator's output byte for byte on every OS.

@@ -10,6 +10,8 @@ Base path: `/api/v1`. Errors use an RFC 7807-style body: `type`, `title`, `statu
 | GET | `/api/v1/uploads?limit=&offset=` | Newest first. Returns `{items, total, limit, offset}`. `limit` ≤ `PAGINATION__MAX_LIMIT`. | [ingestion](features/ingestion.md) |
 | GET | `/api/v1/uploads/{id}` | One upload | [ingestion](features/ingestion.md) |
 
+| POST | `/api/v1/analysis/run` | Run all enabled rules over everything uploaded and upsert the findings (re-runnable; status kept). Returns `{reference_date, resources_analyzed, findings_total, findings_by_rule: {rule_id: {high, suspected}}, failures: [{rule_id, resource_id, error}]}`. A failing rule never fails the request. 503 on database failure. | [rule-engine](features/rule-engine.md) |
+
 ### Upload errors
 | Status | When |
 |---|---|

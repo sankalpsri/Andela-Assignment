@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from app.core.enums import Provider
+from app.core.enums import Confidence, Provider, ResourceType
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,3 +55,17 @@ class RejectedRow:
 
     row_number: int
     reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class FindingRecord:
+    """A detected waste item, as produced by a rule (persisted in `findings`)."""
+
+    rule_id: str
+    provider: Provider
+    resource_id: str
+    resource_type: ResourceType
+    region: str | None
+    confidence: Confidence
+    est_monthly_savings: Decimal
+    evidence: tuple[str, ...]

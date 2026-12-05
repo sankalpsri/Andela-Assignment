@@ -26,11 +26,44 @@ Settings fields have **no defaults in code**. A missing or invalid value stops s
 | `HTTP__CORRELATION_ID_PATTERN` | regex | `^[A-Za-z0-9._-]{1,128}$` | Inbound IDs that don't match are replaced (prevents log injection) |
 | `INGESTION__SCHEMAS_FILE` | path | `config/ingestion_schemas.yaml` | Export-format definitions (relative paths resolve from the project root) |
 | `INGESTION__MAX_UPLOAD_MB` | int > 0 | `50` | Upload size cap; larger files return 413 before parsing |
-| `INGESTION__CHUNK_SIZE` | int > 0 | `500` | Rows per bulk upsert |
+| `INGESTION__CHUNK_SIZE` | int > 0 | `500` | Rows per bulk upsert; also the streaming chunk when analysis reads stored rows |
 | `INGESTION__REJECTED_SAMPLE_SIZE` | int ≥ 0 | `20` | Rejected rows (number and reason) kept in the upload report |
 | `INGESTION__JSON_ENVELOPES` | list[str] | `value`, `Volumes` | Object keys that wrap the record array in JSON files |
 | `PAGINATION__DEFAULT_LIMIT` | int > 0 | `50` | Page size when `limit` is omitted |
 | `PAGINATION__MAX_LIMIT` | int > 0 | `200` | Largest allowed `limit` (above it: 422) |
+
+## Rules (`rules.*`)
+Patterns are Python regular expressions (`re.search`). "Per provider" values are maps keyed by `aws` / `azure`; a provider without an entry gets no opinion from that strategy. See [features/rule-engine.md](features/rule-engine.md).
+
+| Key (env name) | Type | Default | Description |
+|---|---|---|---|
+| `RULES__ENABLED` | list[str] | all four rules | Rules to run, in order. Unknown ids stop startup. |
+| `RULES__REFERENCE_DATE` | date \| null | `null` | "Today" for ages and windows. `null` = latest billed day in the data (G1), or the clock when there is no billing data |
+| `RULES__DAYS_PER_MONTH` | int > 0 | `30` | `est_monthly_savings = avg daily cost × days_per_month` |
+| `RULES__SAVINGS_WINDOW_DAYS` | int > 0 | `30` | Average daily cost is taken over billed days in this window before the reference date |
+| `RULES__ACTIVE_WITHIN_DAYS` | int ≥ 0 | `3` | Billed resources with no charge in this window are treated as deleted and skipped (E3) |
+| `rules.resource_group_patterns` | regex per provider | `azure: (?i)/resourcegroups/([^/]+)/` | First group = resource group (G4) |
+| `rules.unattached_disk.resource_types` | list | `[disk]` | Types the rule evaluates |
+| `rules.unattached_disk.unattached_states` | list[str] | `available`, `unattached` | Inventory states meaning "not attached" (case-insensitive) |
+| `rules.unattached_disk.min_active_days` | int > 0 | `30` | Billing heuristic: storage billed at least this many days |
+| `rules.unattached_disk.io_metered_usage_patterns` | regex list per provider | `aws: (^\|-)EBS:VolumeUsage$` | Disk types that bill IO; only these get the billing heuristic (R1, E1) |
+| `rules.unattached_disk.io_usage_patterns` | regex list per provider | `aws: (^\|-)EBS:VolumeIOUsage` | IO usage types |
+| `rules.idle_public_ip.resource_types` | list | `[public_ip]` | |
+| `rules.idle_public_ip.unattached_states` | list[str] | `available`, `unattached`, `unassociated` | Inventory states meaning "not associated" |
+| `rules.idle_public_ip.idle_usage_patterns` | regex list | `(^\|-)(PublicIPv4\|ElasticIP):IdleAddress$` | Explicit "idle address" usage (high) |
+| `rules.idle_public_ip.in_use_usage_patterns` | regex list | `(^\|-)(PublicIPv4\|ElasticIP):InUseAddress$` | Explicit "in use" usage (clears) |
+| `RULES__IDLE_PUBLIC_IP__MIN_IDLE_DAYS` | int > 0 | `7` | Idle usage needed on at least this many days |
+| `rules.idle_public_ip.group_peer_types` | list | `[vm]` | An IP in a resource group with none of these types billed is suspected (C4) |
+| `rules.idle_vm.resource_types` | list | `[vm]` | |
+| `RULES__IDLE_VM__CPU_THRESHOLD_PCT` | float (0, 100] | `5.0` | Average CPU below this is idle |
+| `RULES__IDLE_VM__MIN_PERIOD_DAYS` | int > 0 | `14` | Shorter metric periods give no opinion |
+| `RULES__IDLE_VM__MIN_ACTIVE_DAYS` | int > 0 | `14` | Billing heuristic: compute billed at least this many days |
+| `RULES__IDLE_VM__MIN_HOURS_PER_DAY` | float (0, 24] | `20` | Billing heuristic: "always on" |
+| `RULES__IDLE_VM__MAX_NETWORK_GB_PER_DAY` | float ≥ 0 | `0.1` | Billing heuristic: "no traffic" |
+| `rules.idle_vm.compute_usage_patterns` | regex list per provider | `aws: (^\|-)BoxUsage`, `azure: .*` | Compute-hour usage types |
+| `rules.idle_vm.network_usage_patterns` | regex list per provider | `aws: (^\|-)DataTransfer-Out-Bytes$` | Outbound traffic usage types; providers without one skip the heuristic (E2) |
+| `rules.old_snapshot.resource_types` | list | `[snapshot]` | |
+| `RULES__OLD_SNAPSHOT__MAX_AGE_DAYS` | int > 0 | `90` | Snapshots at least this old are flagged |
 
 ## Export formats (`config/ingestion_schemas.yaml`)
 Each schema describes one export format as data: `kind`, `provider` (or `provider_field` for mixed files), a `signature` of fields that must be present, field paths (dotted, with list indices; a list of candidates is tried in order), `date_formats` (`iso` or strptime patterns), `include_only` / `skip_if_missing` filters, `constants`, `tag_prefix` / `tags_json_field` and `default_currency`.

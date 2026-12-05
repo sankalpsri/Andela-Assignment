@@ -208,3 +208,24 @@ Yes, start M2
 ```
 
 **Outcome:** M2 ingestion: readers, config-driven normalizers for 7 formats (`config/ingestion_schemas.yaml`), UploadService, `POST/GET /api/v1/uploads`; 87 tests passing, 98% coverage; ruff/mypy/bandit clean; docs updated.
+
+---
+
+## Turn 12 — 2026-12-05T21:21:21Z UTC / 2026-12-06 02:51:21 IST — Elapsed: 2h 27m
+
+```
+Let's start with M3
+Done when: All the new pytest cases for Aggregator, evidence strategies, 4 rules, rule engine, analysis API passes
+```
+
+**Outcome:** M3 rule engine: UsageAggregator, 8 evidence strategies, 4 rules (catalog), RuleEngine with failure isolation, AnalysisService, `POST /api/v1/analysis/run`. Samples give exactly the 13 expected findings, no decoys. 138 tests passing (51 new), 99% coverage; ruff/mypy/bandit/pip-audit clean; docs updated.
+
+---
+
+## Turn 13 — 2026-12-05T21:32:21Z UTC / 2026-12-06 03:02:21 IST — Elapsed: 2h 38m
+
+```
+Commit the working tree changes with a sensible message.
+```
+
+**Outcome:** M3 committed.
