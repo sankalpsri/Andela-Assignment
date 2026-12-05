@@ -2,7 +2,7 @@
 
 FinOps tool. It ingests AWS and Azure billing exports (CSV/JSON), finds orphaned resources (unattached disks, idle public IPs, idle VMs, old snapshots) and **generates** the CLI commands and SDK code that decommission them. Commands are produced, never run; dry-run is the default and a snapshot is taken first.
 
-> **Status:** scaffold only (M1 in progress). The only endpoint is `GET /api/v1/health`.
+> **Status:** M1 in progress. Data model in place; the only endpoint is `GET /api/v1/health`.
 
 ## Quick start (uv)
 ```powershell
@@ -13,6 +13,9 @@ python -m uv run uvicorn app.api.main:app --port 8000
 ```
 - Health: http://127.0.0.1:8000/api/v1/health
 - OpenAPI UI: http://127.0.0.1:8000/docs
+
+## Postgres
+Set `DATABASE_URL=postgresql+psycopg://user:pass@host:5432/db` in `.env` and run `python -m uv sync --extra postgres`. No code changes are needed.
 
 ## Tests
 ```powershell

@@ -1,0 +1,37 @@
+"""Finding schemas."""
+
+from datetime import datetime
+from decimal import Decimal
+
+from pydantic import Field
+
+from app.core.enums import Confidence, FindingStatus, Provider
+from app.core.field_limits import RESOURCE_ID_LEN, SHORT_LEN
+from app.schemas.base import CreateModel, ReadModel
+
+
+class FindingCreate(CreateModel):
+    rule_id: str = Field(min_length=1, max_length=SHORT_LEN)
+    provider: Provider
+    resource_id: str = Field(min_length=1, max_length=RESOURCE_ID_LEN)
+    resource_type: str = Field(min_length=1, max_length=SHORT_LEN)
+    region: str | None = Field(default=None, max_length=SHORT_LEN)
+    est_monthly_savings: Decimal = Field(ge=0, max_digits=20, decimal_places=10)
+    confidence: Confidence
+    evidence: list[str] = Field(default_factory=list)
+    status: FindingStatus = FindingStatus.OPEN
+
+
+class FindingRead(ReadModel):
+    id: int
+    rule_id: str
+    provider: Provider
+    resource_id: str
+    resource_type: str
+    region: str | None
+    est_monthly_savings: Decimal
+    confidence: Confidence
+    evidence: list[str]
+    status: FindingStatus
+    created_at: datetime
+    updated_at: datetime

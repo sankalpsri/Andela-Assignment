@@ -125,3 +125,18 @@ Approve all four
 ```
 
 **Outcome:** R1, R4b, R6 and R12 marked Approved in `doc/risks.md` and folded into `doc/PROJECT_PLAN.md` (no code changes).
+
+---
+
+## Turn 6 — 2026-12-05T20:15:03Z UTC / 2026-12-06 01:45:03 IST — Elapsed: 1h 20m
+
+```
+Implement the data model from ARCHITECTURE.md section 3 using SQLAlchemy, in app/db/.
+- Read DATABASE_URL from settings; it must work with SQLite now and Postgres without code changes.
+- Create the tables on startup. Add matching Pydantic schemas in app/schemas/.
+- Use enums for kind, confidence and status.
+- Tests: create a temporary database, insert one row in each table, and read it back.
+Done when: pytest passes. Explain any choice that deviates from the brief. Commit.
+```
+
+**Outcome:** SQLAlchemy data model (6 tables) in `app/db/`, Pydantic schemas in `app/schemas/`, tables created on startup, 9 tests passing. Deviations documented in `doc/features/data-model.md` §2.

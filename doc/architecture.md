@@ -17,6 +17,12 @@ See [AGENTS.md §1](../AGENTS.md#1-approved-architecture) for the dependency rul
 dashboard ─HTTP─► api ─► services ─► analyzers / remediators / providers ─► domain ◄─ repositories
 ```
 
+## Persistence
+- `app/db/database.py` `Database` owns the engine and the session factory. `session_scope()` is the unit of work: it commits on success, rolls back and raises `PersistenceError` on failure, and always closes.
+- Backend differences (SQLite pragmas, `check_same_thread`, creating the DB directory) live in a dialect-profile map, so Postgres needs only a different `DATABASE_URL`.
+- Tables are created in the FastAPI lifespan hook, and the engine is disposed on shutdown.
+- Six tables: see [features/data-model.md](features/data-model.md).
+
 ## Core flow
 1. **Ingest:** a `CloudProvider` (mock or AWS) returns resources and cost records, and repositories persist them.
 2. **Analyze:** registered `Analyzer`s run over the resources and produce `Recommendation`s with estimated monthly savings.

@@ -15,7 +15,8 @@ Cloud Cost Optimizer & Remediation Engine. The rules for keeping these docs curr
 | [CHANGELOG.md](CHANGELOG.md) | Change history |
 
 ## Features
-_None implemented yet. Add a row here for each new feature doc._
+Add a row here for each new feature doc.
 
 | Feature | Doc | Status |
 |---|---|---|
+| Data model (persistence) | [features/data-model.md](features/data-model.md) | Done |

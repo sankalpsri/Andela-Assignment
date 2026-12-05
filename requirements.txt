@@ -35,6 +35,8 @@ python-dotenv==1.2.4
     #   uvicorn
 pyyaml==6.0.4
     # via uvicorn
+sqlalchemy==2.1.10
+    # via cloud-cost-optimizer
 starlette==1.10.0
     # via fastapi
 typing-extensions==4.16.0
@@ -45,6 +47,7 @@ typing-extensions==4.16.0
     #   pydantic
     #   pydantic-core
     #   pydantic-settings
+    #   sqlalchemy
     #   typing-inspection
 typing-inspection==0.4.5
     # via

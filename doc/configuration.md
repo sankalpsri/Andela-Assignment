@@ -9,7 +9,10 @@ Nothing is hardcoded in the code (see [AGENTS.md §4](../AGENTS.md#4-configurati
 | `APP_VERSION` | str | `0.1.0` | Reported version |
 | `ENVIRONMENT` | str | `dev` | Deployment environment label |
 | `API_V1_PREFIX` | str | `/api/v1` | Prefix for all versioned routes |
-| `DATABASE_URL` | str | `sqlite:///./data/app.db` | SQLAlchemy URL; Postgres by changing this |
+| `DATABASE_URL` | str | `sqlite:///./data/app.db` | SQLAlchemy URL. For Postgres, set `postgresql+psycopg://user:pass@host:5432/db` and install the driver with `uv sync --extra postgres`. No code changes. Never logged. |
+| `DATABASE_ECHO` | bool | `false` | Log SQL statements (debug only) |
+| `DATABASE_POOL_PRE_PING` | bool | `true` | Check pooled connections before use |
+| `SQLITE_JOURNAL_MODE` | `WAL`\|`DELETE`\|`TRUNCATE`\|`MEMORY` | `WAL` | SQLite journal mode (ignored on other backends) |
 
 ## Dependencies
 `pyproject.toml` and `uv.lock` (managed with uv) are the source of truth. The pinned `requirements*.txt` files are generated, not hand-edited:

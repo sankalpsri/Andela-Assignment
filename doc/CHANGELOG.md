@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Project scaffold: uv (`pyproject.toml`, `uv.lock`), pinned `requirements.txt` / `requirements-dev.txt`, `.gitignore`, `.env.example`, README stub.
 - FastAPI app factory with `GET /api/v1/health`; typed settings (`app/config/settings.py`); pytest test for health.
 - `ARCHITECTURE.md` (verbatim brief), `doc/risks.md` (risk register), `scripts/elapsed.py`.
+- Data model (SQLAlchemy 2) in `app/db/`: `uploads`, `line_items`, `inventory`, `metrics`, `findings`, `audit_events`. Enums for provider, kind, confidence and status. Exact `Decimal` money and UTC-aware datetimes. Tables created on startup.
+- Pydantic `Create`/`Read` schemas for every table in `app/schemas/`. New settings `DATABASE_ECHO`, `DATABASE_POOL_PRE_PING`, `SQLITE_JOURNAL_MODE`. Optional `postgres` extra (psycopg).
 ### Changed
 - Plan revised with the approved risks R1 (disk heuristic only for IO-metered types), R4b (VM terminate/delete step commented out, high confidence only), R6 (line-item upsert on a natural key) and R12 (`actor` on audit events).
 - `.timer_start` re-based to the first user message timestamp (2026-12-05T18:54:15.843Z).

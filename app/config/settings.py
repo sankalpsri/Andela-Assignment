@@ -5,6 +5,7 @@ documented defaults (see doc/configuration.md). Nothing else in the codebase har
 """
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,6 +25,9 @@ class Settings(BaseSettings):
     environment: str = "dev"
     api_v1_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./data/app.db"
+    database_echo: bool = False
+    database_pool_pre_ping: bool = True
+    sqlite_journal_mode: Literal["WAL", "DELETE", "TRUNCATE", "MEMORY"] = "WAL"
 
 
 @lru_cache
