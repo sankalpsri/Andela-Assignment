@@ -37,9 +37,6 @@ This compares [PROJECT_PLAN.md](PROJECT_PLAN.md) §12 against the repo at commit
 | G6 | **API authentication** (`X-API-Key`, plan §8) | Not started. Keep it in M4. |
 | G7 | **No `.env` support check for Postgres** | Only the DDL compile is tested. It is acceptable for the MVP to note this in the README. |
 
-## 5. Status after Turn 10
-Done: C1 (design), C2, C3, C5, C6 and C7, plus the M1 leftovers. C4 and G1–G5 are folded into the plan and ADR 0002, and will be implemented in M2/M3.
-
 ## 4. Decisions (user, 2026-12-05)
 | Item | Decision | Work it creates |
 |---|---|---|
@@ -49,3 +46,6 @@ Done: C1 (design), C2, C3, C5, C6 and C7, plus the M1 leftovers. C4 and G1–G5 
 | C1 | Follows from the Turn 7 spec: ingestion gets **native adapters** for `describe-volumes` and `az disk list`. R13 is superseded. | M2 design |
 | C6, C7 + M1 leftovers | **Fix now, before ingestion.** Align AGENTS.md with the `app/` layout and `DATABASE_URL`; refresh architecture.md, PROJECT_PLAN and ADR 0001, and write ADR 0002. Finish M1: structlog with correlation ID and redaction, core Protocols, bootstrap, and ruff/mypy/pytest-cov. | Next step |
 | G1–G5 | The proposed defaults are adopted unless the user objects: reference date = latest charge date; Azure IDs lower-cased at ingestion; `resource_type` derived from config patterns; resource group parsed from the ARM ID; optional region prefix in usage-type patterns. | M2/M3 |
+
+## 5. Status after Turn 10
+Done: C1 (design), C2, C3, C5, C6 and C7, plus the M1 leftovers. C4 and G1–G5 are folded into the plan and ADR 0002, and will be implemented in M2/M3.
