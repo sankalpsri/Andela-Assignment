@@ -140,3 +140,25 @@ Done when: pytest passes. Explain any choice that deviates from the brief. Commi
 ```
 
 **Outcome:** SQLAlchemy data model (6 tables) in `app/db/`, Pydantic schemas in `app/schemas/`, tables created on startup, 9 tests passing. Deviations documented in `doc/features/data-model.md` §2.
+
+---
+
+## Turn 7 — 2026-12-05T20:29:10Z UTC / 2026-12-06 01:59:10 IST — Elapsed: 1h 34m
+
+```
+Create a scripts for generating samples (fixed random seed, no real account IDs) that writes to sample_data/:
+- aws_billing.csv: realistic subset of legacy CUR columns (lineItem/ResourceId, lineItem/UsageType, lineItem/ProductCode, lineItem/UsageStartDate, lineItem/UnblendedCost, product/region), daily rows for 120 days.
+- azure_billing.csv: realistic subset of Azure cost details columns (ResourceId, MeterCategory, ResourceGroup, ResourceLocation, Date, CostInBillingCurrency), same period.
+- aws_inventory.json and azure_inventory.json shaped like `aws ec2 describe-volumes` / `az disk list` output.
+- metrics.csv (provider, resource_id, avg_cpu_pct, period_days).
+
+Plant exactly: AWS 3 unattached volumes, 2 IdleAddress IPs, 2 idle EC2 (1–3% CPU), 2 snapshots billed ≥ 90 days; Azure 2 unattached disks, 1 idle VM, 1 unassociated public IP.
+
+Add decoys that must NOT be flagged: attached volumes, busy VMs (~40% CPU), a 30-day-old snapshot.
+
+Also write sample_data/expected_findings.json listing every planted finding (rule_id, resource_id, confidence).
+
+Done when: the script runs and prints a summary of what it planted. Commit.
+```
+
+**Outcome:** `scripts/generate_samples.py` + `config/sample_data.yaml` write `sample_data/` (13 planted findings, 15 decoys, expected_findings.json); deterministic; 15 tests passing.

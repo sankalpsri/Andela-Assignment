@@ -1,0 +1,165 @@
+{
+  "seed": 20261205,
+  "period": {
+    "start": "2026-08-03",
+    "end": "2026-11-30",
+    "days": 120
+  },
+  "findings": [
+    {
+      "provider": "aws",
+      "rule_id": "idle_vm",
+      "resource_id": "i-0b9ce12e403b3bd63",
+      "confidence": "high"
+    },
+    {
+      "provider": "aws",
+      "rule_id": "idle_vm",
+      "resource_id": "i-0ea8a30f3715c93b8",
+      "confidence": "high"
+    },
+    {
+      "provider": "aws",
+      "rule_id": "unattached_disk",
+      "resource_id": "vol-00739c34b87963b64",
+      "confidence": "high"
+    },
+    {
+      "provider": "aws",
+      "rule_id": "unattached_disk",
+      "resource_id": "vol-05e73f95d0d2ef1d9",
+      "confidence": "high"
+    },
+    {
+      "provider": "aws",
+      "rule_id": "unattached_disk",
+      "resource_id": "vol-0b383fe672f09e59a",
+      "confidence": "high"
+    },
+    {
+      "provider": "aws",
+      "rule_id": "idle_public_ip",
+      "resource_id": "eipalloc-03ef0344bb250495b",
+      "confidence": "high"
+    },
+    {
+      "provider": "aws",
+      "rule_id": "idle_public_ip",
+      "resource_id": "eipalloc-07b7f9d6155914eac",
+      "confidence": "high"
+    },
+    {
+      "provider": "aws",
+      "rule_id": "old_snapshot",
+      "resource_id": "arn:aws:ec2:eu-west-1:123456789012:snapshot/snap-0d0f2265dd85b39d0",
+      "confidence": "suspected"
+    },
+    {
+      "provider": "aws",
+      "rule_id": "old_snapshot",
+      "resource_id": "arn:aws:ec2:us-east-1:123456789012:snapshot/snap-0b055b25b1a986b89",
+      "confidence": "suspected"
+    },
+    {
+      "provider": "azure",
+      "rule_id": "idle_vm",
+      "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app-idle-01/providers/microsoft.compute/virtualmachines/vm-idle-01",
+      "confidence": "high"
+    },
+    {
+      "provider": "azure",
+      "rule_id": "unattached_disk",
+      "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-legacy-storage/providers/microsoft.compute/disks/disk-orphan-01",
+      "confidence": "high"
+    },
+    {
+      "provider": "azure",
+      "rule_id": "unattached_disk",
+      "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-legacy-storage/providers/microsoft.compute/disks/disk-orphan-02",
+      "confidence": "high"
+    },
+    {
+      "provider": "azure",
+      "rule_id": "idle_public_ip",
+      "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-legacy-network/providers/microsoft.network/publicipaddresses/pip-orphan-01",
+      "confidence": "suspected"
+    }
+  ],
+  "decoys": [
+    {
+      "provider": "aws",
+      "role": "attached_volume",
+      "resource_id": "vol-004dbd1fa05cf8c42"
+    },
+    {
+      "provider": "aws",
+      "role": "attached_volume",
+      "resource_id": "vol-08637196c1b232228"
+    },
+    {
+      "provider": "aws",
+      "role": "busy_instance",
+      "resource_id": "i-01367491baeffb600"
+    },
+    {
+      "provider": "aws",
+      "role": "attached_volume",
+      "resource_id": "vol-0affaa018f21ecedc"
+    },
+    {
+      "provider": "aws",
+      "role": "in_use_public_ip",
+      "resource_id": "eipalloc-006a615008d89597b"
+    },
+    {
+      "provider": "aws",
+      "role": "busy_instance",
+      "resource_id": "i-08ac3c771c68f530a"
+    },
+    {
+      "provider": "aws",
+      "role": "attached_volume",
+      "resource_id": "vol-07e6bd48b1d5deb39"
+    },
+    {
+      "provider": "aws",
+      "role": "in_use_public_ip",
+      "resource_id": "eipalloc-07d2de933d694c8c0"
+    },
+    {
+      "provider": "aws",
+      "role": "young_snapshot",
+      "resource_id": "arn:aws:ec2:eu-west-1:123456789012:snapshot/snap-0fa88743928d34437"
+    },
+    {
+      "provider": "aws",
+      "role": "s3_bucket",
+      "resource_id": "sample-logs-bucket-01"
+    },
+    {
+      "provider": "azure",
+      "role": "attached_disk",
+      "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app-idle-01/providers/microsoft.compute/disks/vm-idle-01_osdisk_1_d2d5e3165191332a48e74e964689dedf"
+    },
+    {
+      "provider": "azure",
+      "role": "associated_public_ip",
+      "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app-idle-01/providers/microsoft.network/publicipaddresses/vm-idle-01-ip"
+    },
+    {
+      "provider": "azure",
+      "role": "busy_vm",
+      "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app-busy-01/providers/microsoft.compute/virtualmachines/vm-busy-01"
+    },
+    {
+      "provider": "azure",
+      "role": "attached_disk",
+      "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app-busy-01/providers/microsoft.compute/disks/vm-busy-01_osdisk_1_1c10ba56f6d0ae219922e03f6a1c8cb8"
+    },
+    {
+      "provider": "azure",
+      "role": "associated_public_ip",
+      "resource_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app-busy-01/providers/microsoft.network/publicipaddresses/vm-busy-01-ip"
+    }
+  ]
+}

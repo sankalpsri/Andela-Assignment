@@ -55,7 +55,9 @@ python-dotenv==1.2.4
     #   pydantic-settings
     #   uvicorn
 pyyaml==6.0.4
-    # via uvicorn
+    # via
+    #   cloud-cost-optimizer
+    #   uvicorn
 sqlalchemy==2.1.10
     # via cloud-cost-optimizer
 starlette==1.10.0

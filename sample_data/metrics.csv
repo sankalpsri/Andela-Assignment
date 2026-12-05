@@ -1,0 +1,7 @@
+provider,resource_id,avg_cpu_pct,period_days
+aws,i-0b9ce12e403b3bd63,1.82,30
+aws,i-0ea8a30f3715c93b8,2.13,30
+aws,i-01367491baeffb600,41.69,30
+aws,i-08ac3c771c68f530a,40.47,30
+azure,/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/RG-APP-IDLE-01/providers/Microsoft.Compute/virtualMachines/vm-idle-01,1.56,30
+azure,/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/RG-APP-BUSY-01/providers/Microsoft.Compute/virtualMachines/vm-busy-01,38.43,30

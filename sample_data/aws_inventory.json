@@ -1,0 +1,172 @@
+{
+  "Volumes": [
+    {
+      "Attachments": [
+        {
+          "AttachTime": "2025-09-01T09:40:33.000Z",
+          "Device": "/dev/xvda",
+          "InstanceId": "i-0b9ce12e403b3bd63",
+          "State": "attached",
+          "VolumeId": "vol-004dbd1fa05cf8c42",
+          "DeleteOnTermination": true
+        }
+      ],
+      "AvailabilityZone": "us-east-1a",
+      "CreateTime": "2025-09-01T09:40:33.000Z",
+      "Encrypted": true,
+      "Size": 30,
+      "SnapshotId": "",
+      "State": "in-use",
+      "VolumeId": "vol-004dbd1fa05cf8c42",
+      "VolumeType": "gp3",
+      "MultiAttachEnabled": false,
+      "Tags": [
+        {
+          "Key": "Name",
+          "Value": "sample-gp3-30g"
+        }
+      ],
+      "Iops": 3000
+    },
+    {
+      "Attachments": [
+        {
+          "AttachTime": "2025-10-12T00:07:00.000Z",
+          "Device": "/dev/xvda",
+          "InstanceId": "i-0ea8a30f3715c93b8",
+          "State": "attached",
+          "VolumeId": "vol-08637196c1b232228",
+          "DeleteOnTermination": true
+        }
+      ],
+      "AvailabilityZone": "eu-west-1a",
+      "CreateTime": "2025-10-12T00:07:00.000Z",
+      "Encrypted": true,
+      "Size": 30,
+      "SnapshotId": "",
+      "State": "in-use",
+      "VolumeId": "vol-08637196c1b232228",
+      "VolumeType": "gp3",
+      "MultiAttachEnabled": false,
+      "Tags": [
+        {
+          "Key": "Name",
+          "Value": "sample-gp3-30g"
+        }
+      ],
+      "Iops": 3000
+    },
+    {
+      "Attachments": [
+        {
+          "AttachTime": "2026-03-12T18:51:25.000Z",
+          "Device": "/dev/xvda",
+          "InstanceId": "i-01367491baeffb600",
+          "State": "attached",
+          "VolumeId": "vol-0affaa018f21ecedc",
+          "DeleteOnTermination": true
+        }
+      ],
+      "AvailabilityZone": "us-east-1a",
+      "CreateTime": "2026-03-12T18:51:25.000Z",
+      "Encrypted": true,
+      "Size": 30,
+      "SnapshotId": "",
+      "State": "in-use",
+      "VolumeId": "vol-0affaa018f21ecedc",
+      "VolumeType": "gp3",
+      "MultiAttachEnabled": false,
+      "Tags": [
+        {
+          "Key": "Name",
+          "Value": "sample-gp3-30g"
+        }
+      ],
+      "Iops": 3000
+    },
+    {
+      "Attachments": [
+        {
+          "AttachTime": "2026-06-04T00:50:01.000Z",
+          "Device": "/dev/xvda",
+          "InstanceId": "i-08ac3c771c68f530a",
+          "State": "attached",
+          "VolumeId": "vol-07e6bd48b1d5deb39",
+          "DeleteOnTermination": true
+        }
+      ],
+      "AvailabilityZone": "eu-west-1a",
+      "CreateTime": "2026-06-04T00:50:01.000Z",
+      "Encrypted": true,
+      "Size": 30,
+      "SnapshotId": "",
+      "State": "in-use",
+      "VolumeId": "vol-07e6bd48b1d5deb39",
+      "VolumeType": "gp3",
+      "MultiAttachEnabled": false,
+      "Tags": [
+        {
+          "Key": "Name",
+          "Value": "sample-gp3-30g"
+        }
+      ],
+      "Iops": 3000
+    },
+    {
+      "Attachments": [],
+      "AvailabilityZone": "us-east-1a",
+      "CreateTime": "2025-09-28T12:15:28.000Z",
+      "Encrypted": true,
+      "Size": 356,
+      "SnapshotId": "",
+      "State": "available",
+      "VolumeId": "vol-00739c34b87963b64",
+      "VolumeType": "gp3",
+      "MultiAttachEnabled": false,
+      "Tags": [
+        {
+          "Key": "Name",
+          "Value": "sample-gp3-356g"
+        }
+      ],
+      "Iops": 3000
+    },
+    {
+      "Attachments": [],
+      "AvailabilityZone": "eu-west-1a",
+      "CreateTime": "2025-08-26T12:34:56.000Z",
+      "Encrypted": true,
+      "Size": 170,
+      "SnapshotId": "",
+      "State": "available",
+      "VolumeId": "vol-05e73f95d0d2ef1d9",
+      "VolumeType": "gp2",
+      "MultiAttachEnabled": false,
+      "Tags": [
+        {
+          "Key": "Name",
+          "Value": "sample-gp2-170g"
+        }
+      ],
+      "Iops": 510
+    },
+    {
+      "Attachments": [],
+      "AvailabilityZone": "us-east-1a",
+      "CreateTime": "2025-11-11T01:59:14.000Z",
+      "Encrypted": true,
+      "Size": 471,
+      "SnapshotId": "",
+      "State": "available",
+      "VolumeId": "vol-0b383fe672f09e59a",
+      "VolumeType": "st1",
+      "MultiAttachEnabled": false,
+      "Tags": [
+        {
+          "Key": "Name",
+          "Value": "sample-st1-471g"
+        }
+      ]
+    }
+  ]
+}

@@ -20,3 +20,4 @@ Add a row here for each new feature doc.
 | Feature | Doc | Status |
 |---|---|---|
 | Data model (persistence) | [features/data-model.md](features/data-model.md) | Done |
+| Sample data generator | [features/sample-data.md](features/sample-data.md) | Done |

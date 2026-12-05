@@ -1,0 +1,59 @@
+# Sample data generator configuration (scripts/generate_samples.py).
+# Everything here is synthetic. Account and subscription IDs are documentation placeholders, not real accounts.
+seed: 20261205
+output_dir: sample_data
+period:
+  end_date: 2026-11-30      # last billed day (inclusive); fixed so output is reproducible
+  days: 120
+days_per_month: 30          # converts monthly prices to daily cost
+metrics_period_days: 30
+
+# Role -> finding the rule engine must produce. Roles not listed here are decoys (must NOT be flagged).
+expectations:
+  aws.unattached_volume: {rule_id: unattached_disk, confidence: high}
+  aws.idle_public_ip: {rule_id: idle_public_ip, confidence: high}
+  aws.idle_instance: {rule_id: idle_vm, confidence: high}
+  aws.old_snapshot: {rule_id: old_snapshot, confidence: suspected}
+  azure.unattached_disk: {rule_id: unattached_disk, confidence: high}
+  azure.idle_vm: {rule_id: idle_vm, confidence: high}
+  azure.unassociated_public_ip: {rule_id: idle_public_ip, confidence: suspected}
+
+aws:
+  account_id: "123456789012"            # AWS documentation example account
+  regions: [us-east-1, eu-west-1]
+  usage_type_prefix: {us-east-1: "", eu-west-1: "EU-"}
+  prices:
+    ebs_gb_month: {gp2: "0.10", gp3: "0.08", st1: "0.045"}
+    snapshot_gb_month: "0.05"
+    instance_hour: {t3.medium: "0.0416", m5.large: "0.096"}
+    public_ipv4_hour: "0.005"
+    data_transfer_out_gb: "0.09"
+    s3_gb_month: "0.023"
+  instances:
+    idle: {count: 2, instance_type: t3.medium, cpu_pct_range: [1.0, 3.0], public_ip: false}
+    busy: {count: 2, instance_type: m5.large, cpu_pct_range: [38.0, 42.0], public_ip: true,
+           data_transfer_gb_per_day_range: [5, 25]}
+  root_volume: {volume_type: gp3, size_gb: 30}
+  unattached_volumes: {count: 3, volume_types: [gp3, gp2, st1], size_gb_range: [50, 500]}
+  idle_public_ips: {count: 2}
+  snapshots:
+    old: {billed_days: [120, 95], size_gb_range: [20, 200]}
+    young: {billed_days: [30], size_gb_range: [20, 200]}
+  s3_buckets: {count: 1, size_gb_range: [200, 2000]}
+  created_days_before_period_range: [10, 400]
+
+azure:
+  subscription_id: "00000000-0000-0000-0000-000000000000"   # placeholder
+  regions: [eastus, westeurope]
+  meter_category: {vm: Virtual Machines, disk: Storage, public_ip: Virtual Network}
+  prices:
+    vm_hour: {Standard_B2s: "0.0416", Standard_D2s_v3: "0.096"}
+    disk_month: {Premium_LRS: "19.71", StandardSSD_LRS: "9.60"}   # 128 GiB tiers
+    public_ip_hour: "0.005"
+  vms:
+    idle: {count: 1, size: Standard_B2s, cpu_pct_range: [1.0, 3.0]}
+    busy: {count: 1, size: Standard_D2s_v3, cpu_pct_range: [38.0, 42.0]}
+  os_disk: {sku: Premium_LRS, size_gb: 128}
+  unattached_disks: {count: 2, skus: [Premium_LRS, StandardSSD_LRS], size_gb: 128, resource_group: rg-legacy-storage}
+  unassociated_public_ips: {count: 1, resource_group: rg-legacy-network}
+  created_days_before_period_range: [10, 400]

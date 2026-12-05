@@ -14,6 +14,12 @@ python -m uv run uvicorn app.api.main:app --port 8000
 - Health: http://127.0.0.1:8000/api/v1/health
 - OpenAPI UI: http://127.0.0.1:8000/docs
 
+## Sample data
+```powershell
+python -m uv run python scripts/generate_samples.py
+```
+This writes reproducible AWS and Azure billing, inventory and metrics files with planted waste to `sample_data/`. See [doc/features/sample-data.md](doc/features/sample-data.md).
+
 ## Postgres
 Set `DATABASE_URL=postgresql+psycopg://user:pass@host:5432/db` in `.env` and run `python -m uv sync --extra postgres`. No code changes are needed.
 

@@ -1,0 +1,74 @@
+[
+  {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/RG-APP-IDLE-01/providers/Microsoft.Compute/disks/vm-idle-01_OsDisk_1_d2d5e3165191332a48e74e964689dedf",
+    "name": "vm-idle-01_OsDisk_1_d2d5e3165191332a48e74e964689dedf",
+    "type": "Microsoft.Compute/disks",
+    "location": "eastus",
+    "resourceGroup": "RG-APP-IDLE-01",
+    "managedBy": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/RG-APP-IDLE-01/providers/Microsoft.Compute/virtualMachines/vm-idle-01",
+    "diskSizeGB": 128,
+    "diskState": "Attached",
+    "sku": {
+      "name": "Premium_LRS",
+      "tier": "Premium"
+    },
+    "timeCreated": "2025-09-03T21:36:33.000000+00:00",
+    "provisioningState": "Succeeded",
+    "osType": "Linux",
+    "tags": {}
+  },
+  {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/RG-APP-BUSY-01/providers/Microsoft.Compute/disks/vm-busy-01_OsDisk_1_1c10ba56f6d0ae219922e03f6a1c8cb8",
+    "name": "vm-busy-01_OsDisk_1_1c10ba56f6d0ae219922e03f6a1c8cb8",
+    "type": "Microsoft.Compute/disks",
+    "location": "westeurope",
+    "resourceGroup": "RG-APP-BUSY-01",
+    "managedBy": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/RG-APP-BUSY-01/providers/Microsoft.Compute/virtualMachines/vm-busy-01",
+    "diskSizeGB": 128,
+    "diskState": "Attached",
+    "sku": {
+      "name": "Premium_LRS",
+      "tier": "Premium"
+    },
+    "timeCreated": "2025-11-15T20:48:52.000000+00:00",
+    "provisioningState": "Succeeded",
+    "osType": "Linux",
+    "tags": {}
+  },
+  {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/RG-LEGACY-STORAGE/providers/Microsoft.Compute/disks/disk-orphan-01",
+    "name": "disk-orphan-01",
+    "type": "Microsoft.Compute/disks",
+    "location": "eastus",
+    "resourceGroup": "RG-LEGACY-STORAGE",
+    "managedBy": null,
+    "diskSizeGB": 128,
+    "diskState": "Unattached",
+    "sku": {
+      "name": "Premium_LRS",
+      "tier": "Premium"
+    },
+    "timeCreated": "2026-07-16T09:00:24.000000+00:00",
+    "provisioningState": "Succeeded",
+    "osType": null,
+    "tags": {}
+  },
+  {
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/RG-LEGACY-STORAGE/providers/Microsoft.Compute/disks/disk-orphan-02",
+    "name": "disk-orphan-02",
+    "type": "Microsoft.Compute/disks",
+    "location": "westeurope",
+    "resourceGroup": "RG-LEGACY-STORAGE",
+    "managedBy": null,
+    "diskSizeGB": 128,
+    "diskState": "Unattached",
+    "sku": {
+      "name": "StandardSSD_LRS",
+      "tier": "StandardSSD"
+    },
+    "timeCreated": "2025-07-30T05:26:50.000000+00:00",
+    "provisioningState": "Succeeded",
+    "osType": null,
+    "tags": {}
+  }
+]
