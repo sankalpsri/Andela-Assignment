@@ -1,0 +1,77 @@
+"""Typed dashboard settings: env (`DASHBOARD_*`), `.env`, then `config/dashboard.yaml`. No defaults in code."""
+
+import os
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    YamlConfigSettingsSource,
+)
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+CONFIG_FILE_ENV = "DASHBOARD_CONFIG_FILE"
+DEFAULT_CONFIG_FILE = PROJECT_ROOT / "config" / "dashboard.yaml"
+
+
+def config_file_path() -> Path:
+    """Path of the dashboard YAML file (overridable through DASHBOARD_CONFIG_FILE)."""
+    return Path(os.environ.get(CONFIG_FILE_ENV, DEFAULT_CONFIG_FILE))
+
+
+class _Group(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class TimeoutSettings(_Group):
+    """HTTP timeouts in seconds."""
+
+    connect_s: float = Field(gt=0)
+    read_s: float = Field(gt=0)
+
+
+class RetrySettings(_Group):
+    """Retries of idempotent calls (exponential backoff with jitter)."""
+
+    max_attempts: int = Field(ge=1, le=10)
+    backoff_base_s: float = Field(gt=0)
+    backoff_max_s: float = Field(gt=0)
+
+
+class DashboardSettings(BaseSettings):
+    """Root dashboard settings."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="DASHBOARD_",
+        env_nested_delimiter="__",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        frozen=True,
+    )
+
+    title: str = Field(min_length=1)
+    api_base_url: str = Field(pattern=r"^https?://[^\s/]+(:\d+)?$")
+    api_prefix: str = Field(pattern=r"^(/[A-Za-z0-9._-]+)*$")
+    api_key: SecretStr | None
+    api_key_header: str
+    actor_header: str
+    actor: str = Field(pattern=r"^[A-Za-z0-9._@ -]{1,128}$")
+    page_size: int = Field(gt=0, le=200)
+    timeout: TimeoutSettings
+    retry: RetrySettings
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Add the YAML file as the lowest-priority source."""
+        yaml_defaults = YamlConfigSettingsSource(settings_cls, yaml_file=config_file_path(), yaml_file_encoding="utf-8")
+        return init_settings, env_settings, dotenv_settings, file_secret_settings, yaml_defaults

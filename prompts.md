@@ -251,3 +251,14 @@ Done when: All the new pytest cases for Remediation templates, 8 generators, saf
 ```
 
 **Outcome:** M5 remediation: templates file, 8 generators (one config-driven TemplateGenerator), strict ID patterns + quoting, R4b gating, shell and Python renderers (dry-run default), approved-only export, plan and script endpoints. 207 tests passing (43 new, incl. bash -n and dry-run execution), 99% coverage; ruff/mypy/bandit clean; docs incl. IAM permissions; committed.
+
+---
+
+## Turn 16 — 2026-12-05T22:27:31Z UTC / 2026-12-06 03:57:31 IST — Elapsed: 3h 33m
+
+```
+Let's start with M6
+Done when: All the new pytest cases for Streamlit dashboard passes. Commit
+```
+
+**Outcome:** M6 Streamlit dashboard: own settings (config/dashboard.yaml, DASHBOARD_*), API-only ApiClient (httpx2, timeouts, tenacity retries for idempotent calls only, friendly ApiError), Overview/Upload/Findings/Scripts views with an error boundary. 266 tests passing (59 new: config, client with MockTransport, contract against the real API, presenters, AppTest UI); ruff/mypy/bandit/pip-audit clean; docs updated; committed.

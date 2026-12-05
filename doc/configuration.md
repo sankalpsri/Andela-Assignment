@@ -88,6 +88,25 @@ Each schema describes one export format as data: `kind`, `provider` (or `provide
 `id_case` sets ID canonicalization per provider (`azure: lower`), and `resource_type_rules` are ordered regexes over `resource_id` and `usage_type`.
 Adding an export version means adding a schema here, with no code change. See [features/ingestion.md](features/ingestion.md).
 
+## Dashboard (`config/dashboard.yaml`)
+The dashboard has its own settings, because it is a separate process that only talks to the API. Priority: `DASHBOARD_*` environment variables (nested keys with `__`), then `.env`, then `config/dashboard.yaml`. `DASHBOARD_CONFIG_FILE` points to another YAML file. Invalid values stop the dashboard at startup.
+
+| Key (env name) | Type | Default | Description |
+|---|---|---|---|
+| `DASHBOARD_TITLE` | str | `Cloud Cost Optimizer` | Browser and sidebar title |
+| `DASHBOARD_API_BASE_URL` | URL (`http(s)://host[:port]`) | `http://127.0.0.1:8000` | Where the API runs |
+| `DASHBOARD_API_PREFIX` | path | `/api/v1` | API version prefix |
+| `DASHBOARD_API_KEY` | SecretStr or null | `null` | Sent as the API key header; must match `SECURITY__API_KEY` when the API requires one. Never logged or shown |
+| `DASHBOARD_API_KEY_HEADER` | str | `X-API-Key` | Must match `SECURITY__API_KEY_HEADER` |
+| `DASHBOARD_ACTOR_HEADER` | str | `X-Actor` | Must match `HTTP__ACTOR_HEADER` |
+| `DASHBOARD_ACTOR` | str (`[A-Za-z0-9._@ -]{1,128}`) | `dashboard-user` | Default "Acting as" name recorded in the audit trail (editable in the sidebar) |
+| `DASHBOARD_PAGE_SIZE` | int 1–200 | `25` | Findings per page |
+| `DASHBOARD_TIMEOUT__CONNECT_S` | float > 0 | `3` | Connect timeout (seconds) |
+| `DASHBOARD_TIMEOUT__READ_S` | float > 0 | `60` | Read timeout (seconds); uploads and analysis can take a few seconds |
+| `DASHBOARD_RETRY__MAX_ATTEMPTS` | int 1–10 | `3` | Attempts for idempotent calls (GETs, run analysis). Uploads and status changes are never retried |
+| `DASHBOARD_RETRY__BACKOFF_BASE_S` | float > 0 | `0.5` | Exponential backoff multiplier, also the jitter |
+| `DASHBOARD_RETRY__BACKOFF_MAX_S` | float > 0 | `5` | Longest wait between attempts |
+
 ## Dependencies
 `pyproject.toml` and `uv.lock` (managed with uv) are the source of truth. The pinned `requirements*.txt` files are generated, not hand-edited:
 ```

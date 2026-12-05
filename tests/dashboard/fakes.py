@@ -1,0 +1,115 @@
+"""A fake `DashboardApi` that records calls and returns canned responses."""
+
+from typing import Any
+
+from dashboard.api_client import ApiError, DownloadedScript, Json, Params
+
+FINDING: Json = {
+    "id": 7,
+    "rule_id": "idle_vm",
+    "provider": "aws",
+    "resource_id": "i-0abc",
+    "resource_type": "vm",
+    "region": "us-east-1",
+    "currency": "USD",
+    "est_monthly_savings": "70.50",
+    "confidence": "high",
+    "evidence": ["avg CPU 1.2% over 14 days"],
+    "status": "open",
+    "created_at": "2026-12-01T00:00:00Z",
+    "updated_at": "2026-12-01T00:00:00Z",
+}
+SUMMARY: Json = {
+    "findings_by_status": {"open": 10, "approved": 2, "ignored": 1},
+    "currencies": [
+        {
+            "currency": "USD",
+            "total_spend": "1234.5",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-30",
+            "potential_monthly_savings": "300",
+            "approved_monthly_savings": "70.5",
+            "breakdowns": {
+                "rule": [{"key": "idle_vm", "findings": 2, "monthly_savings": "70.5"}],
+                "provider": [{"key": "aws", "findings": 2, "monthly_savings": "70.5"}],
+                "region": [{"key": None, "findings": 2, "monthly_savings": "70.5"}],
+            },
+        }
+    ],
+}
+PLAN: Json = {
+    "steps": [
+        {
+            "title": "Stop",
+            "cli": "aws ec2 stop-instances --instance-ids i-0abc",
+            "sdk": "ec2.stop_instances()",
+            "is_destructive": False,
+            "is_commented": False,
+        },
+    ]
+}
+ANALYSIS: Json = {
+    "reference_date": "2026-11-30",
+    "resources_analyzed": 40,
+    "findings_total": 13,
+    "findings_by_rule": {"idle_vm": {"high": 2, "suspected": 1}},
+    "failures": [{"rule_id": "old_snapshot", "resource_id": "snap-1", "error": "KeyError"}],
+}
+
+
+class FakeApi:
+    """Records `(method, *args)` in `calls`; `errors[method]` makes that method raise."""
+
+    def __init__(self, findings: list[Json] | None = None, summary: Json | None = None) -> None:
+        self.calls: list[tuple[Any, ...]] = []  # reason: heterogeneous call arguments
+        self.errors: dict[str, ApiError] = {}
+        self.findings = [FINDING] if findings is None else findings
+        self.summary_body = SUMMARY if summary is None else summary
+
+    def _record(self, method: str, *args: Any) -> None:  # reason: as above
+        self.calls.append((method, *args))
+        if method in self.errors:
+            raise self.errors[method]
+
+    def summary(self) -> Json:
+        self._record("summary")
+        return self.summary_body
+
+    def list_findings(self, filters: Params, limit: int, offset: int) -> Json:
+        self._record("list_findings", dict(filters), limit, offset)
+        return {"items": self.findings, "total": len(self.findings), "limit": limit, "offset": offset}
+
+    def get_finding(self, finding_id: int) -> Json:
+        self._record("get_finding", finding_id)
+        audit = [
+            {
+                "at": "2026-12-02T00:00:00Z",
+                "actor": "bob",
+                "action": "ignore",
+                "from_status": "open",
+                "to_status": "ignored",
+                "note": None,
+            }
+        ]
+        return {"finding": next(f for f in self.findings if f["id"] == finding_id), "audit": audit}
+
+    def remediation_plan(self, finding_id: int) -> Json:
+        self._record("remediation_plan", finding_id)
+        return PLAN
+
+    def run_analysis(self) -> Json:
+        self._record("run_analysis")
+        return ANALYSIS
+
+    def script(self, script_format: str) -> DownloadedScript:
+        self._record("script", script_format)
+        content = b"#!/usr/bin/env bash\necho dry-run\n"
+        return DownloadedScript(f"cco-remediation.{script_format}", "text/plain", content)
+
+    def upload(self, filename: str, content: bytes, kind: str, provider: str | None) -> Json:
+        self._record("upload", filename, kind, provider)
+        return {}
+
+    def act(self, finding_id: int, action: str, actor: str, note: str | None) -> Json:
+        self._record("act", finding_id, action, actor, note)
+        return {"finding": {**FINDING, "status": "approved"}, "audit": []}

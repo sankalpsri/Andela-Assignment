@@ -26,3 +26,4 @@ Add a row here for each new feature doc.
 | Rule engine (analysis) | [features/rule-engine.md](features/rule-engine.md) | Done |
 | Findings workflow and summary | [features/findings-workflow.md](features/findings-workflow.md) | Done |
 | Remediation (commands and scripts) | [features/remediation.md](features/remediation.md) | Done |
+| Dashboard (Streamlit) | [features/dashboard.md](features/dashboard.md) | Done |

@@ -1,0 +1,17 @@
+# Dashboard settings (lowest priority). Override with DASHBOARD_* environment variables
+# (nested keys with "__", e.g. DASHBOARD_TIMEOUT__READ_S=30) or set DASHBOARD_CONFIG_FILE. See doc/configuration.md.
+title: Cloud Cost Optimizer
+api_base_url: http://127.0.0.1:8000
+api_prefix: /api/v1
+api_key: null                    # DASHBOARD_API_KEY; must match the API's SECURITY__API_KEY when that is set
+api_key_header: X-API-Key
+actor_header: X-Actor
+actor: dashboard-user            # default "acting as" name recorded in the audit trail (editable in the sidebar)
+page_size: 25
+timeout:
+  connect_s: 3
+  read_s: 60                     # uploads and analysis can take a few seconds
+retry:                           # idempotent calls only (GETs, run analysis)
+  max_attempts: 3
+  backoff_base_s: 0.5
+  backoff_max_s: 5

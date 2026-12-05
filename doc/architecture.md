@@ -28,8 +28,8 @@ Upload ─► Reader (CSV|JSON) ─► Normalizer (AWS CUR | Azure cost | descri
 | `app/schemas/` | Pydantic `Create`/`Read` DTOs |
 | `app/config/` | `settings.py` (typed, YAML defaults), `logging.py` (structlog), `ingestion.py` and `remediation.py` (load `config/ingestion_schemas.yaml` and `config/remediation_templates.yaml`) |
 | `app/bootstrap.py` | Composition root (`Container`: settings, database, clock and `Services`: uploads, analysis, findings, summary, remediation) |
-| `dashboard/` | Streamlit app (M6) |
-| `scripts/` | `generate_samples.py` + `sample_generator/`, `elapsed.py` |
+| `dashboard/` | Streamlit app, an API client only (never imports `app`): `config` (own settings, `config/dashboard.yaml`), `api_client` (`ApiClient`: httpx2, timeouts, tenacity retries for idempotent calls, `ApiError`), `context` (`DashboardApi` Protocol, `PageContext`), `presenters` (pure formatting), `views/` (Overview, Upload, Findings, Scripts), `shell` (page map, error boundary), `app.py` (entry point). Details: [features/dashboard.md](features/dashboard.md) |
+| `scripts/` | `generate_samples.py` + `sample_generator/`, `elapsed.py`, `run_api.ps1`, `run_dashboard.ps1` |
 
 ## Persistence
 - `Database.session_scope()` is the unit of work: it commits on success, rolls back and raises `PersistenceError` on failure, and always closes.

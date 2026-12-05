@@ -11,6 +11,13 @@
 - **PII:** the actor (`X-Actor`) may be a name or an email. It is stored in the audit trail and returned by the API, but never logged; logs carry finding id, action and statuses only. The actor is validated against `HTTP__ACTOR_PATTERN` (no control characters, so no log or header injection).
 - **Concurrency:** status changes use a conditional `UPDATE … WHERE status IN (allowed)`, so two reviewers cannot both move the same finding.
 
+## Dashboard
+- Talks to the API only, over HTTP, with connect and read timeouts. It holds no database credentials.
+- `DASHBOARD_API_KEY` is a `SecretStr`, sent only in the API key header, never logged or shown.
+- Errors show the API's problem `detail` only, never a stack trace or response body. Dashboard logs carry the HTTP status, not the body or the actor.
+- Remediation scripts are offered for download and shown as text; the dashboard never runs them.
+- Uploads and status changes are not retried, so a timeout can't approve twice or upload twice (the API's 409 guards would also stop it).
+
 ## Remediation scripts (command injection)
 - Resource IDs come from uploaded files, so they are untrusted. A generator only runs if the ID **fully matches** a strict pattern for its kind (e.g. `vol-[0-9a-f]{8,17}`); anything else (`vol-1; rm -rf /`, newlines, `$(...)`, quotes, a different resource kind) is rejected, logged without the raw value, and listed as skipped.
 - Every substituted value is still `shlex.quote`d in CLI commands and `repr`'d in SDK calls, and regions must match a per-provider pattern.
