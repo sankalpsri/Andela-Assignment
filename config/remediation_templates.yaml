@@ -1,0 +1,102 @@
+# Remediation steps per (provider, resource_type). Generate-only: nothing here is ever executed by the app (ADR 0002).
+#
+# id_pattern  must fully match the finding's resource ID (safety check); its named groups become template variables.
+# Variables:  every named group, resource_id, finding_id, backup_name, and region (only when it matches region_patterns).
+# Templates:  string.Template syntax (${name}). CLI values are shell-quoted, SDK values are Python literals.
+# Steps:      destructive (marked in output), commented (emitted for a human to uncomment), min_confidence (omitted below).
+backup_name_template: 'cco-finding-${finding_id}'
+region_patterns:
+  aws: '^[a-z]{2}(-[a-z]+)+-[0-9]$'
+  azure: '^[a-z0-9]{3,40}$'
+
+generators:
+  - provider: aws
+    resource_type: disk
+    id_pattern: '^(?P<volume_id>vol-[0-9a-f]{8,17})$'
+    steps:
+      - title: Snapshot the volume before deleting it
+        cli: 'aws ec2 create-snapshot --region ${region} --volume-id ${volume_id} --description ${backup_name}'
+        sdk: 'ec2(${region}).create_snapshot(VolumeId=${volume_id}, Description=${backup_name})'
+      - title: Delete the volume
+        destructive: true
+        cli: 'aws ec2 delete-volume --region ${region} --volume-id ${volume_id}'
+        sdk: 'ec2(${region}).delete_volume(VolumeId=${volume_id})'
+
+  - provider: aws
+    resource_type: public_ip
+    id_pattern: '^(?P<allocation_id>eipalloc-[0-9a-f]{8,17})$'
+    steps:
+      - title: Release the Elastic IP (the address cannot be recovered)
+        destructive: true
+        cli: 'aws ec2 release-address --region ${region} --allocation-id ${allocation_id}'
+        sdk: 'ec2(${region}).release_address(AllocationId=${allocation_id})'
+
+  - provider: aws
+    resource_type: vm
+    id_pattern: '^(?P<instance_id>i-[0-9a-f]{8,17})$'
+    steps:
+      - title: Stop the instance (reversible)
+        cli: 'aws ec2 stop-instances --region ${region} --instance-ids ${instance_id}'
+        sdk: 'ec2(${region}).stop_instances(InstanceIds=[${instance_id}])'
+      - title: Create an AMI backup of the instance
+        cli: 'aws ec2 create-image --region ${region} --instance-id ${instance_id} --name ${backup_name}'
+        sdk: 'ec2(${region}).create_image(InstanceId=${instance_id}, Name=${backup_name})'
+      - title: Terminate the instance once the AMI is available (R4b)
+        destructive: true
+        commented: true
+        min_confidence: high
+        cli: 'aws ec2 terminate-instances --region ${region} --instance-ids ${instance_id}'
+        sdk: 'ec2(${region}).terminate_instances(InstanceIds=[${instance_id}])'
+
+  - provider: aws
+    resource_type: snapshot
+    id_pattern: '^(arn:aws:ec2:(?P<region>[a-z]{2}(-[a-z]+)+-[0-9]):[0-9]{12}:snapshot/)?(?P<snapshot_id>snap-[0-9a-f]{8,17})$'
+    steps:
+      - title: Delete the snapshot
+        destructive: true
+        cli: 'aws ec2 delete-snapshot --region ${region} --snapshot-id ${snapshot_id}'
+        sdk: 'ec2(${region}).delete_snapshot(SnapshotId=${snapshot_id})'
+
+  - provider: azure
+    resource_type: disk
+    id_pattern: '(?i)^/subscriptions/(?P<subscription>[0-9a-f-]{36})/resourcegroups/(?P<resource_group>[a-z0-9._()-]{1,90})/providers/microsoft\.compute/disks/(?P<name>[a-z0-9._-]{1,80})$'
+    steps:
+      - title: Snapshot the disk before deleting it
+        cli: 'az snapshot create --subscription ${subscription} --resource-group ${resource_group} --name ${backup_name} --source ${resource_id}'
+        sdk: 'compute(${subscription}).snapshots.begin_create_or_update(${resource_group}, ${backup_name}, {"location": ${region}, "creation_data": {"create_option": "Copy", "source_resource_id": ${resource_id}}}).result()'
+      - title: Delete the disk
+        destructive: true
+        cli: 'az disk delete --ids ${resource_id} --yes'
+        sdk: 'compute(${subscription}).disks.begin_delete(${resource_group}, ${name}).result()'
+
+  - provider: azure
+    resource_type: public_ip
+    id_pattern: '(?i)^/subscriptions/(?P<subscription>[0-9a-f-]{36})/resourcegroups/(?P<resource_group>[a-z0-9._()-]{1,90})/providers/microsoft\.network/publicipaddresses/(?P<name>[a-z0-9._-]{1,80})$'
+    steps:
+      - title: Delete the public IP (the address cannot be recovered)
+        destructive: true
+        cli: 'az network public-ip delete --ids ${resource_id}'
+        sdk: 'network(${subscription}).public_ip_addresses.begin_delete(${resource_group}, ${name}).result()'
+
+  - provider: azure
+    resource_type: vm
+    id_pattern: '(?i)^/subscriptions/(?P<subscription>[0-9a-f-]{36})/resourcegroups/(?P<resource_group>[a-z0-9._()-]{1,90})/providers/microsoft\.compute/virtualmachines/(?P<name>[a-z0-9._-]{1,64})$'
+    steps:
+      - title: Deallocate the VM (reversible; compute billing stops)
+        cli: 'az vm deallocate --ids ${resource_id}'
+        sdk: 'compute(${subscription}).virtual_machines.begin_deallocate(${resource_group}, ${name}).result()'
+      - title: Delete the VM; its disks are kept and can be reviewed separately (R4b)
+        destructive: true
+        commented: true
+        min_confidence: high
+        cli: 'az vm delete --ids ${resource_id} --yes'
+        sdk: 'compute(${subscription}).virtual_machines.begin_delete(${resource_group}, ${name}).result()'
+
+  - provider: azure
+    resource_type: snapshot
+    id_pattern: '(?i)^/subscriptions/(?P<subscription>[0-9a-f-]{36})/resourcegroups/(?P<resource_group>[a-z0-9._()-]{1,90})/providers/microsoft\.compute/snapshots/(?P<name>[a-z0-9._-]{1,80})$'
+    steps:
+      - title: Delete the snapshot
+        destructive: true
+        cli: 'az snapshot delete --ids ${resource_id}'
+        sdk: 'compute(${subscription}).snapshots.begin_delete(${resource_group}, ${name}).result()'

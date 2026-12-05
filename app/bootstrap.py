@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from app.config.ingestion import load_ingestion_config
+from app.config.remediation import load_remediation_templates
 from app.config.settings import Settings
 from app.core.findings.service import FindingService
 from app.core.findings.summary import SummaryService
@@ -12,7 +13,12 @@ from app.core.ingestion.normalizer import MappedNormalizer
 from app.core.ingestion.readers import CsvReader, JsonReader
 from app.core.ingestion.registry import NormalizerRegistry, ReaderRegistry
 from app.core.ingestion.service import IngestionLimits, UploadService
-from app.core.interfaces import Clock, RecordReader
+from app.core.interfaces import Clock, RecordReader, UnitOfWork, WorkflowRepositories
+from app.core.remediation.base import ScriptRenderer
+from app.core.remediation.generator import TemplateGenerator
+from app.core.remediation.registry import GeneratorRegistry
+from app.core.remediation.scripts import PythonScriptRenderer, ShellScriptRenderer
+from app.core.remediation.service import ExportOptions, RemediationService
 from app.core.rules.aggregator import AggregationSettings, UsageAggregator
 from app.core.rules.catalog import build_rules
 from app.core.rules.engine import RuleEngine
@@ -33,6 +39,7 @@ class Services:
     analysis: AnalysisService
     findings: FindingService
     summary: SummaryService
+    remediation: RemediationService
 
 
 @dataclass(frozen=True)
@@ -85,6 +92,28 @@ def build_analysis_service(settings: Settings, database: Database, clock: Clock)
     return AnalysisService(uow, UsageAggregator(aggregation, clock), RuleEngine(build_rules(rules)), clock)
 
 
+def build_remediation_service(
+    settings: Settings, workflow: UnitOfWork[WorkflowRepositories], clock: Clock
+) -> RemediationService:
+    """Wire the 8 configured generators and the two script renderers.
+
+    Raises:
+        ConfigurationError: if the remediation templates file is invalid.
+    """
+    templates = load_remediation_templates(settings.remediation.templates_path)
+    generators = GeneratorRegistry(
+        TemplateGenerator(spec, templates.backup_name_template, templates.region_patterns)
+        for spec in templates.generators
+    )
+    options = ExportOptions(
+        is_dry_run_default=settings.remediation.dry_run_default,
+        page_size=settings.remediation.export_page_size,
+        filename_prefix=settings.remediation.filename_prefix,
+    )
+    renderers: list[ScriptRenderer] = [ShellScriptRenderer(), PythonScriptRenderer()]
+    return RemediationService(workflow, generators, renderers, options, clock)
+
+
 def build_container(settings: Settings) -> Container:
     """Build and initialize all dependencies (creates database tables).
 
@@ -105,5 +134,6 @@ def build_container(settings: Settings) -> Container:
             analysis=build_analysis_service(settings, database, clock),
             findings=FindingService(workflow, settings.findings.transitions, clock),
             summary=SummaryService(workflow, settings.summary),
+            remediation=build_remediation_service(settings, workflow, clock),
         ),
     )

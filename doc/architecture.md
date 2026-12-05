@@ -22,12 +22,12 @@ Upload ─► Reader (CSV|JSON) ─► Normalizer (AWS CUR | Azure cost | descri
 ## Layers
 | Path | Contents |
 |---|---|
-| `app/api/` | Routes (`health`, `uploads`, `analysis`, `findings`, `summary`), pagination, `security` (API key), `actor` (X-Actor), dependencies, `CorrelationIdMiddleware`, RFC 7807 error handlers (`errors.py`) |
-| `app/core/` | `enums`, `records` (normalized data), `interfaces` (Protocols), `errors`, `time`. `ingestion/` (schema config, readers, `MappedNormalizer`, `ResourceTypeClassifier`, registries, `UploadService`). `rules/` (`UsageAggregator`, resource profiles, evidence strategies, `EvidenceRule`, rule catalog, `RuleEngine`, `AnalysisService`). `findings/` (transition config, `FindingService`, `SummaryService`). `paging` (`Page`). Remediation comes in M5. **No framework imports.** |
+| `app/api/` | Routes (`health`, `uploads`, `analysis`, `findings`, `remediation`, `summary`), pagination, `security` (API key), `actor` (X-Actor), dependencies, `CorrelationIdMiddleware`, RFC 7807 error handlers (`errors.py`) |
+| `app/core/` | `enums`, `records` (normalized data), `interfaces` (Protocols), `errors`, `time`. `ingestion/` (schema config, readers, `MappedNormalizer`, `ResourceTypeClassifier`, registries, `UploadService`). `rules/` (`UsageAggregator`, resource profiles, evidence strategies, `EvidenceRule`, rule catalog, `RuleEngine`, `AnalysisService`). `findings/` (transition config, `FindingService`, `SummaryService`). `paging` (`Page`). `remediation/` (template config, `TemplateGenerator`, `GeneratorRegistry`, shell and Python script renderers, `RemediationService`). **No framework imports.** |
 | `app/db/` | `Database` (engine, `session_scope` unit of work, dialect profiles), ORM `models`, portable `types`, `upsert` (portable bulk upsert), `repositories` (uploads, record sinks), `analysis_repositories` (data source, findings upsert), `finding_repositories` (finding store, audit trail, spend), `unit_of_work` (generic `SqlUnitOfWork[T]`) |
 | `app/schemas/` | Pydantic `Create`/`Read` DTOs |
-| `app/config/` | `settings.py` (typed, YAML defaults), `logging.py` (structlog), `ingestion.py` (loads `config/ingestion_schemas.yaml`) |
-| `app/bootstrap.py` | Composition root (`Container`: settings, database, clock and `Services`: uploads, analysis, findings, summary) |
+| `app/config/` | `settings.py` (typed, YAML defaults), `logging.py` (structlog), `ingestion.py` and `remediation.py` (load `config/ingestion_schemas.yaml` and `config/remediation_templates.yaml`) |
+| `app/bootstrap.py` | Composition root (`Container`: settings, database, clock and `Services`: uploads, analysis, findings, summary, remediation) |
 | `dashboard/` | Streamlit app (M6) |
 | `scripts/` | `generate_samples.py` + `sample_generator/`, `elapsed.py` |
 
@@ -40,6 +40,9 @@ Upload ─► Reader (CSV|JSON) ─► Normalizer (AWS CUR | Azure cost | descri
 
 ## Analysis
 `AnalysisService.run()` streams line items, inventory and metrics into per-resource profiles (one O(n) pass, dict joins), runs each enabled rule over the profiles of its resource types, and upserts findings on `(rule_id, provider, resource_id)` keeping status and `created_at`. A rule is an ordered chain of evidence strategies; the first strategy with an opinion decides. Details: [features/rule-engine.md](features/rule-engine.md).
+
+## Remediation
+Generate-only (ADR 0002). A `GeneratorRegistry` maps (provider, resource type) to one of 8 `TemplateGenerator`s built from `config/remediation_templates.yaml`. The resource ID must fully match the kind's pattern; its parts fill `string.Template` steps with shell-quoted (CLI) or `repr` (SDK) values. Scripts for approved findings are rendered by a per-format renderer and print commands unless `DRY_RUN=0`. Details: [features/remediation.md](features/remediation.md).
 
 ## Findings lifecycle
 `open → approved`, `open → ignored`, `approved → open`, `ignored → open`. Transitions are a configured map (`findings.transitions`). Every transition is a conditional update plus an append-only `audit_events` row with actor, note, time, `from_status` and `to_status`, in one transaction (R12, AGENTS §9). Details: [features/findings-workflow.md](features/findings-workflow.md). Only `approved` findings are exported in remediation scripts.

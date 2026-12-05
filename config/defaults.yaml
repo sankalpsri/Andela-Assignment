@@ -88,3 +88,9 @@ security:
   api_key: null                  # set SECURITY__API_KEY in the environment; never commit a key
   api_key_header: X-API-Key
   anonymous_environments: [dev, test]   # environments allowed to run without an API key
+
+remediation:
+  templates_file: config/remediation_templates.yaml   # relative to the project root
+  dry_run_default: true          # exported scripts only print commands unless run with DRY_RUN=0
+  export_page_size: 200          # approved findings read per query during export
+  filename_prefix: cco-remediation

@@ -1,7 +1,7 @@
 # Security
 
 - Secrets come only from env or `.env` (git-ignored) and are typed as `SecretStr`. They are never logged.
-- Remediation runs **dry-run by default**. Applying requires an `APPROVED` recommendation, and every action is audited.
+- Remediation is **generate-only** (ADR 0002): the app never calls a cloud. Exported scripts are **dry-run by default** (`REMEDIATION__DRY_RUN_DEFAULT`), contain **approved** findings only, and approvals are audited.
 - Parameterised SQL only (ORM). `yaml.safe_load` only.
 - Scans: `bandit`, `pip-audit`, `detect-secrets`.
 
@@ -11,8 +11,22 @@
 - **PII:** the actor (`X-Actor`) may be a name or an email. It is stored in the audit trail and returned by the API, but never logged; logs carry finding id, action and statuses only. The actor is validated against `HTTP__ACTOR_PATTERN` (no control characters, so no log or header injection).
 - **Concurrency:** status changes use a conditional `UPDATE … WHERE status IN (allowed)`, so two reviewers cannot both move the same finding.
 
+## Remediation scripts (command injection)
+- Resource IDs come from uploaded files, so they are untrusted. A generator only runs if the ID **fully matches** a strict pattern for its kind (e.g. `vol-[0-9a-f]{8,17}`); anything else (`vol-1; rm -rf /`, newlines, `$(...)`, quotes, a different resource kind) is rejected, logged without the raw value, and listed as skipped.
+- Every substituted value is still `shlex.quote`d in CLI commands and `repr`'d in SDK calls, and regions must match a per-provider pattern.
+- Text from data that appears in script comments (currency, reasons) has non-printable characters removed, so it can't end the comment line.
+- Templates use `string.Template` (no expressions) and come only from the committed `config/remediation_templates.yaml`.
+- Destructive steps are marked `[DESTRUCTIVE]`; snapshots/AMIs come first; VM terminate/delete is commented out and emitted only for `high` findings (R4b).
+
 ## Minimum cloud permissions
-_To be documented when the AWS provider is implemented. Analysis needs read-only access._
+The app needs **no** cloud credentials: it reads uploaded files only. The person running an exported script needs:
+
+| Provider | Analysis (to produce the uploads) | Running the generated steps |
+|---|---|---|
+| AWS | Read-only: Cost and Usage Report access (`cur:DescribeReportDefinitions`, S3 `GetObject` on the CUR bucket), `ec2:DescribeVolumes` | `ec2:CreateSnapshot`, `ec2:DeleteVolume`, `ec2:ReleaseAddress`, `ec2:StopInstances`, `ec2:CreateImage`, `ec2:TerminateInstances` (only if uncommented), `ec2:DeleteSnapshot`, `ec2:CreateTags` (if tagging is added) |
+| Azure | `Cost Management Reader`, `Reader` (for `az disk list`) | `Microsoft.Compute/snapshots/write`, `Microsoft.Compute/disks/delete`, `Microsoft.Network/publicIPAddresses/delete`, `Microsoft.Compute/virtualMachines/deallocate/action`, `Microsoft.Compute/virtualMachines/delete` (only if uncommented), `Microsoft.Compute/snapshots/delete` |
+
+Scope these to the affected accounts, subscriptions or resource groups and grant them only for the cleanup window.
 
 ## Threat notes
 _Add threat notes per feature._

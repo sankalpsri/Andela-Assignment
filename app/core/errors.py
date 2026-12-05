@@ -31,3 +31,7 @@ class PersistenceError(CCOError):
 
 class AuthenticationError(CCOError):
     """Missing or invalid credentials."""
+
+
+class RemediationError(CCOError):
+    """A remediation plan cannot be generated safely (unsupported kind, invalid resource ID, missing value)."""

@@ -32,6 +32,11 @@ def config_file_path() -> Path:
     return Path(os.environ.get(CONFIG_FILE_ENV, DEFAULT_CONFIG_FILE))
 
 
+def project_path(path: Path) -> Path:
+    """Absolute paths unchanged; relative paths resolved against the project root."""
+    return path if path.is_absolute() else PROJECT_ROOT / path
+
+
 class _Group(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -66,7 +71,7 @@ class IngestionSettings(_Group):
     @property
     def schemas_path(self) -> Path:
         """Absolute path of the schema file (relative paths resolve against the project root)."""
-        return self.schemas_file if self.schemas_file.is_absolute() else PROJECT_ROOT / self.schemas_file
+        return project_path(self.schemas_file)
 
     @property
     def max_upload_bytes(self) -> int:
@@ -87,6 +92,20 @@ class SecuritySettings(_Group):
     api_key: SecretStr | None
     api_key_header: str
     anonymous_environments: frozenset[str]
+
+
+class RemediationSettings(_Group):
+    """Remediation templates and script export."""
+
+    templates_file: Path
+    dry_run_default: bool
+    export_page_size: int = Field(gt=0)
+    filename_prefix: str = Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")
+
+    @property
+    def templates_path(self) -> Path:
+        """Absolute path of the templates file (relative paths resolve against the project root)."""
+        return project_path(self.templates_file)
 
 
 class Settings(BaseSettings):
@@ -116,6 +135,7 @@ class Settings(BaseSettings):
     findings: FindingsConfig
     summary: SummaryConfig
     security: SecuritySettings
+    remediation: RemediationSettings
 
     @model_validator(mode="after")
     def _api_key_required_outside_anonymous_environments(self) -> Self:

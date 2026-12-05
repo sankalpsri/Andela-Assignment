@@ -2,7 +2,7 @@
 
 FinOps tool. It ingests AWS and Azure billing exports (CSV/JSON), finds orphaned resources (unattached disks, idle public IPs, idle VMs, old snapshots) and **generates** the CLI commands and SDK code that decommission them. Commands are produced, never run; dry-run is the default and a snapshot is taken first.
 
-> **Status:** M4 done. Upload files with `POST /api/v1/uploads`, run `POST /api/v1/analysis/run`, review findings (`/api/v1/findings`, approve / ignore / reopen with an audit trail) and read KPIs at `/api/v1/summary` (see [doc/api.md](doc/api.md)). Remediation (M5) is next.
+> **Status:** M5 done. Upload files with `POST /api/v1/uploads`, run `POST /api/v1/analysis/run`, review findings (`/api/v1/findings`, approve / ignore / reopen with an audit trail) and read KPIs at `/api/v1/summary`, and download a dry-run-by-default remediation script for approved findings from `/api/v1/remediation/script` (see [doc/api.md](doc/api.md)). The dashboard (M6) is next.
 
 ## Quick start (uv)
 ```powershell

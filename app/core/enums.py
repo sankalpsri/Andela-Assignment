@@ -57,3 +57,10 @@ class FindingAction(StrEnum):
     APPROVE = "approve"
     IGNORE = "ignore"
     REOPEN = "reopen"
+
+
+class ScriptFormat(StrEnum):
+    """Formats of the exported remediation script."""
+
+    SH = "sh"
+    PY = "py"

@@ -240,3 +240,14 @@ Done when: All the new pytest cases for Findings workflow (approve/ignore/reopen
 ```
 
 **Outcome:** Treated as M4 (the done-criteria describe the findings workflow; M3 was already committed). Findings list/detail, approve/ignore/reopen via configured transitions with audit before/after and X-Actor, summary per currency, optional API key. Schema: findings.currency, audit_events.from_status/to_status. 164 tests passing (26 new), 99% coverage; ruff/mypy/bandit clean; docs updated; committed.
+
+---
+
+## Turn 15 — 2026-12-05T21:42:30Z UTC / 2026-12-06 03:12:30 IST — Elapsed: 2h 48m
+
+```
+Let's start with M5
+Done when: All the new pytest cases for Remediation templates, 8 generators, safety checks, script export passes. Commit
+```
+
+**Outcome:** M5 remediation: templates file, 8 generators (one config-driven TemplateGenerator), strict ID patterns + quoting, R4b gating, shell and Python renderers (dry-run default), approved-only export, plan and script endpoints. 207 tests passing (43 new, incl. bash -n and dry-run execution), 99% coverage; ruff/mypy/bandit clean; docs incl. IAM permissions; committed.

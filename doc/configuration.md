@@ -40,6 +40,16 @@ Settings fields have **no defaults in code**. A missing or invalid value stops s
 | `PAGINATION__DEFAULT_LIMIT` | int > 0 | `50` | Page size when `limit` is omitted |
 | `PAGINATION__MAX_LIMIT` | int > 0 | `200` | Largest allowed `limit` (above it: 422) |
 
+## Remediation (`remediation.*`)
+| Key (env name) | Type | Default | Description |
+|---|---|---|---|
+| `REMEDIATION__TEMPLATES_FILE` | path | `config/remediation_templates.yaml` | Step templates per (provider, resource type) |
+| `REMEDIATION__DRY_RUN_DEFAULT` | bool | `true` | Default of the `DRY_RUN` switch in exported scripts (true = only print commands) |
+| `REMEDIATION__EXPORT_PAGE_SIZE` | int > 0 | `200` | Approved findings read per query during export |
+| `REMEDIATION__FILENAME_PREFIX` | str (`[A-Za-z0-9._-]`) | `cco-remediation` | Download name: `<prefix>-<UTC timestamp>.sh\|py` |
+
+`config/remediation_templates.yaml` holds `backup_name_template` (`cco-finding-${finding_id}`), `region_patterns` per provider, and one generator per (provider, resource type): `id_pattern` (must fully match the resource ID; named groups become variables) and `steps` (`title`, `cli`, `sdk`, `destructive`, `commented`, `min_confidence`). Unknown placeholders or duplicate generators stop startup. See [features/remediation.md](features/remediation.md).
+
 ## Rules (`rules.*`)
 Patterns are Python regular expressions (`re.search`). "Per provider" values are maps keyed by `aws` / `azure`; a provider without an entry gets no opinion from that strategy. See [features/rule-engine.md](features/rule-engine.md).
 
