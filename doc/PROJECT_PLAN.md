@@ -1,6 +1,8 @@
 # Plan: Cloud Cost Optimizer & Remediation Engine (FinOps MVP)
 
 ## Context
+> **Revision 2026-12-05:** R1, R4b, R6 and R12 from [risks.md](risks.md) were approved and folded into this plan.
+
 **Brief:** ingest AWS and Azure **billing exports** (CSV/JSON), find **orphaned resources**, and **generate** the CLI commands and API logic that decommission them. Nothing is executed against a real cloud.
 
 The repo holds only `AGENTS.md`, `doc/`, `prompts.md` and `.timer_start`, so all code is new. It must follow [AGENTS.md](AGENTS.md): SOLID, no GOD classes, registries and strategies instead of if/else, nothing hardcoded, structured logging, exceptions handled by layer, a pre-implementation assessment per feature, and `doc/` kept current.
@@ -44,15 +46,15 @@ Upload → Normalizer (AWS | Azure) → DB → Rule engine → Findings → Huma
 | Table | Columns (**bold** = added to the spec) |
 |---|---|
 | `uploads` | id, provider, kind[billing\|inventory\|metrics], filename, row_count, uploaded_at, **file_sha256** (duplicate guard), **rejected_rows** |
-| `line_items` | id, upload_id, provider, resource_id, resource_type, service_name, region, usage_type, charge_period_start, billed_cost (`Numeric`/`Decimal`), currency, **usage_quantity**, **usage_unit**, **account_id**, **tags (JSON)** |
+| `line_items` | id, upload_id, provider, resource_id, resource_type, service_name, region, usage_type, charge_period_start, billed_cost (`Numeric`/`Decimal`), currency, **usage_quantity**, **usage_unit**, **account_id**, **tags (JSON)**. Unique on (provider, resource_id, usage_type, charge_period_start) with upsert, so the latest upload wins (R6) |
 | `inventory` | provider, resource_id, resource_type, state, attached_to, created_at (+ **upload_id**), unique on (provider, resource_id) with upsert |
 | `metrics` | provider, resource_id, avg_cpu_pct, period_days (+ **upload_id**), unique on (provider, resource_id) |
 | `findings` | id, rule_id, provider, resource_id, est_monthly_savings, confidence[high\|suspected], evidence (JSON list), status[open\|approved\|ignored], **resource_type, region, created_at, updated_at**, unique on (rule_id, provider, resource_id) |
-| `audit_events` | id, finding_id, action, note, at |
+| `audit_events` | id, finding_id, action, note, at, **actor** (from the `X-Actor` header; the dashboard sends the configured user name) (R12) |
 
 Indexes: `line_items(resource_id)`, `line_items(upload_id)`, `findings(status)`, `findings(rule_id)`.
 
-**Status transitions** are a configured map: open→approved, open→ignored, approved→open, ignored→open. Each one writes an `audit_events` row.
+**Status transitions** are a configured map: open→approved, open→ignored, approved→open, ignored→open. Each one writes an `audit_events` row that records the actor.
 
 ## 4. Ingestion (`app/core/ingestion/`)
 - **`Normalizer` Protocol** (`can_handle(provider, kind, header) -> bool`, `normalize(stream) -> Iterator[record]`), with these implementations in a registry:
@@ -61,7 +63,7 @@ Indexes: `line_items(resource_id)`, `line_items(upload_id)`, `findings(status)`,
   - `InventoryNormalizer` and `MetricsNormalizer`: generic CSV/JSON in the column format documented above, for both providers
 - **Column mappings** and the mapping from AWS usage types and Azure meters to `resource_type` and `service_name` live in `config/billing_schemas.yaml`. One generic mapper does the work, so a new export version is a config-only change.
 - **File readers** (`CsvReader`, `JsonReader`) are picked by extension through a dispatch map. If the provider is not given, it is auto-detected by header signature.
-- **Large files:** streamed in chunks (`INGESTION__CHUNK_SIZE`), with a cap on upload size. A bad row is counted and sampled in the upload report and never fails the whole file. The same file can't be uploaded twice (SHA-256 check, raising `ConflictError`).
+- **Large files:** streamed in chunks (`INGESTION__CHUNK_SIZE`), with a cap on upload size. A bad row is counted and sampled in the upload report and never fails the whole file. The same file can't be uploaded twice (SHA-256 check, raising `ConflictError`). Overlapping exports with different hashes, such as month-to-date CUR files, are deduplicated by the line-item upsert, so the latest upload wins (R6).
 
 ## 5. Rule engine (`app/core/rules/`)
 - `UsageAggregator`: one O(n) pass that builds a dict keyed by resource and produces a `ResourceProfile` (cost per usage category, active days, hours per day, first seen, average daily cost). It joins inventory and metrics through dict lookups, so there is no O(n²) work.
@@ -69,7 +71,7 @@ Indexes: `line_items(resource_id)`, `line_items(upload_id)`, `findings(status)`,
 
 | Rule | `high` confidence (inventory/metrics or explicit signal) | `suspected` (billing heuristic) |
 |---|---|---|
-| `unattached_disk` | Inventory has `attached_to` empty, or state `available`/`Unattached` | Storage charged on ≥ `min_active_days` with zero IO/transaction usage |
+| `unattached_disk` | Inventory has `attached_to` empty, or state `available`/`Unattached` | **Only for IO-metered disk types** (AWS magnetic `standard`, Azure Standard HDD/SSD), matched by `rules.unattached_disk.io_metered_usage_patterns`: storage charged on ≥ `min_active_days` with zero IO/transaction usage. Other disk types need inventory (R1). |
 | `idle_public_ip` | AWS `ElasticIP:IdleAddress` line item, or inventory `attached_to` empty | Azure public IP billed with no bandwidth usage |
 | `idle_vm` | Metrics `avg_cpu_pct` < `cpu_threshold_pct` over ≥ `min_period_days` while the VM is billed | Compute ≥ `min_hours_per_day` with network out ≤ `max_network_gb` |
 | `old_snapshot` | Inventory `created_at` older than `max_age_days` | Billed continuously since first seen ≥ `max_age_days` |
@@ -87,7 +89,7 @@ Indexes: `line_items(resource_id)`, `line_items(upload_id)`, `findings(status)`,
 |---|---|---|
 | Disk | `aws ec2 create-snapshot`, then `aws ec2 delete-volume` | `az snapshot create`, then `az disk delete --ids … --yes` |
 | Public IP | `aws ec2 release-address` | `az network public-ip delete --ids` |
-| VM | `aws ec2 create-image`, then `stop-instances`, then `terminate-instances` | `az snapshot create` (OS disk), then `az vm deallocate`, then `az vm delete` |
+| VM | `aws ec2 create-image`, then `stop-instances`. `terminate-instances` is emitted **commented out**, and only for `high`-confidence findings (R4b). | `az snapshot create` (OS disk), then `az vm deallocate`. `az vm delete` is emitted **commented out**, and only for `high`-confidence findings (R4b). |
 | Snapshot | `aws ec2 delete-snapshot` | `az snapshot delete --ids` |
 
   Each kind also gets a boto3 / `azure-mgmt-compute` / `azure-mgmt-network` snippet.
@@ -112,7 +114,7 @@ Indexes: `line_items(resource_id)`, `line_items(upload_id)`, `findings(status)`,
 | POST | `/analysis/run` | Run the rule engine over all data and return counts per rule and confidence |
 | GET | `/findings` | Filters: provider, rule_id, status, confidence, min_savings, limit, offset |
 | GET | `/findings/{id}` | Finding, evidence and audit trail |
-| POST | `/findings/{id}/approve`, `/findings/{id}/ignore`, `/findings/{id}/reopen` | Status change with an optional note |
+| POST | `/findings/{id}/approve`, `/findings/{id}/ignore`, `/findings/{id}/reopen` | Status change with an optional note. The actor comes from the `X-Actor` header, defaulting to `DEFAULT_ACTOR` from configuration. |
 | GET | `/findings/{id}/remediation` | Plan steps, CLI and SDK |
 | GET | `/remediation/script?format=sh\|py` | Download the script for approved findings only |
 | GET | `/summary` | Total spend, waste, potential and approved savings, breakdown by rule, provider and region |
@@ -161,8 +163,8 @@ Indexes: `line_items(resource_id)`, `line_items(upload_id)`, `findings(status)`,
 
 ## 14. Verification
 1. `uv run pytest --cov=app` passes, with ≥ 80% coverage on `app/core`. `uv run ruff check .`, `uv run mypy app` and `uv run bandit -r app` are clean.
-2. Generate samples, start the API, then use `/docs` to upload all billing, inventory and metrics files. Auto-detection is correct and the row counts match.
+2. Generate samples, start the API, then use `/docs` to upload all billing, inventory and metrics files. Auto-detection is correct and the row counts match. Re-uploading an overlapping export does not double the spend totals.
 3. Run `/analysis/run`. Finding counts per rule, provider and confidence equal the planted waste exactly, with no findings on healthy resources.
-4. Approve 2 findings, ignore 1, and check the audit events. `/remediation/script` contains only the 2 approved findings, snapshot first. `bash -n` and `py_compile` both pass. With no approved findings the export returns an error. A crafted ID such as `vol-1; rm -rf /` is rejected.
+4. Approve 2 findings, ignore 1, and check the audit events. `/remediation/script` contains only the 2 approved findings, snapshot first. `bash -n` and `py_compile` both pass. With no approved findings the export returns an error. A crafted ID such as `vol-1; rm -rf /` is rejected. The VM terminate/delete step is commented out, and appears only for `high` findings. Audit events show the actor.
 5. Change `DATABASE_URL` to a different SQLite file and confirm the app runs on the new file (this shows the database is swappable).
 6. Run the dashboard and check it in the browser pane: upload, KPIs, findings, approve/ignore and script download.

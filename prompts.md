@@ -115,3 +115,13 @@ No feature code yet.
 ```
 
 **Outcome:** risk register `doc/risks.md`; `ARCHITECTURE.md` (verbatim brief); scaffold with uv + pinned requirements; `GET /api/v1/health`; 1 pytest test passing; git init + initial commit.
+
+---
+
+## Turn 5 — 2026-12-05T20:11:49Z UTC / 2026-12-06 01:41:49 IST — Elapsed: 1h 17m
+
+```
+Approve all four
+```
+
+**Outcome:** R1, R4b, R6 and R12 marked Approved in `doc/risks.md` and folded into `doc/PROJECT_PLAN.md` (no code changes).

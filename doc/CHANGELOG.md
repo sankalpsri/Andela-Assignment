@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - FastAPI app factory with `GET /api/v1/health`; typed settings (`app/config/settings.py`); pytest test for health.
 - `ARCHITECTURE.md` (verbatim brief), `doc/risks.md` (risk register), `scripts/elapsed.py`.
 ### Changed
+- Plan revised with the approved risks R1 (disk heuristic only for IO-metered types), R4b (VM terminate/delete step commented out, high confidence only), R6 (line-item upsert on a natural key) and R12 (`actor` on audit events).
 - `.timer_start` re-based to the first user message timestamp (2026-12-05T18:54:15.843Z).
 - `AGENTS.md` engineering standards and agent operating rules.
 - `doc/` structure: index, architecture, configuration, API, security, feature template, ADR 0001.
