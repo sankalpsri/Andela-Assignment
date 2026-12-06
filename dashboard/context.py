@@ -43,10 +43,23 @@ class DashboardApi(Protocol):
         ...
 
 
+class SyncApi(Protocol):
+    """The cloud billing sync calls (implemented by `SyncClient`)."""
+
+    def sync_sources(self) -> Json:
+        """Configured billing sources."""
+        ...
+
+    def sync(self, sources: list[str] | None, lookback_days: int | None) -> Json:
+        """Fetch billing exports from the configured clouds."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class PageContext:
     """Dependencies of a page."""
 
     api: DashboardApi
+    sync: SyncApi
     settings: DashboardSettings
     actor: str

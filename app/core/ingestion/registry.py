@@ -22,7 +22,8 @@ class ReaderRegistry:
         """
         reader = next((reader for reader in self._readers if reader.can_read(filename)), None)
         if reader is None:
-            raise ValidationError(f"unsupported file type '{PurePath(filename).suffix}'; upload CSV or JSON")
+            suffix = PurePath(filename).suffix
+            raise ValidationError(f"unsupported file type '{suffix}'; upload CSV or JSON (optionally .gz)")
         return reader
 
 

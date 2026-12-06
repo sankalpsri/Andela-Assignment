@@ -12,6 +12,7 @@ STATUSES = ("open", "approved", "ignored")
 CONFIDENCES = ("high", "suspected")
 ACTIONS = ("approve", "ignore", "reopen")
 SCRIPT_FORMATS = ("sh", "py")
+SYNC_STATUSES = ("ingested", "unchanged", "failed")
 BREAKDOWN_DIMENSIONS = ("rule", "provider", "region")
 ANY = "(any)"  # filter choice meaning "no filter"
 
@@ -146,3 +147,36 @@ def analysis_rows(report: Mapping[str, Any]) -> list[Row]:
     """Findings per rule and confidence."""
     by_rule: Mapping[str, Mapping[str, int]] = report.get("findings_by_rule", {})
     return [{"rule": rule, **counts} for rule, counts in sorted(by_rule.items())]
+
+
+def source_labels(sources: Sequence[Mapping[str, Any]]) -> str:
+    """`aws_s3_cur (aws), azure_cost_details (azure)`."""
+    return ", ".join(f"{source['name']} ({source['provider']})" for source in sources)
+
+
+def sync_rows(report: Mapping[str, Any]) -> list[Row]:
+    """One row per fetched file, across sources."""
+    return [
+        {
+            "source": source["source"],
+            "file": file["name"],
+            "status": file["status"],
+            "rows": file["accepted_rows"],
+            "error": file.get("error") or "",
+        }
+        for source in report["sources"]
+        for file in source["files"]
+    ]
+
+
+def sync_summary(report: Mapping[str, Any]) -> str:
+    """`3 files (2 ingested, 1 unchanged, 0 failed) for 2026-11-01 → 2026-12-06`."""
+    statuses = [row["status"] for row in sync_rows(report)]
+    counts = ", ".join(f"{statuses.count(status)} {status}" for status in SYNC_STATUSES)
+    window = report["window"]
+    return f"{len(statuses)} files ({counts}) for {window['start']} → {window['end']}"
+
+
+def sync_errors(report: Mapping[str, Any]) -> list[str]:
+    """`<source>: <error>` for each source that failed."""
+    return [f"{source['source']}: {source['error']}" for source in report["sources"] if source.get("error")]

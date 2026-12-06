@@ -56,15 +56,35 @@ ANALYSIS: Json = {
     "failures": [{"rule_id": "old_snapshot", "resource_id": "snap-1", "error": "KeyError"}],
 }
 
+SYNC_REPORT: Json = {
+    "window": {"start": "2026-11-01", "end": "2026-12-06"},
+    "sources": [
+        {
+            "source": "aws_s3_cur",
+            "provider": "aws",
+            "error": None,
+            "files": [
+                {"name": "202611/report-1.csv.gz", "status": "ingested", "accepted_rows": 120, "error": None},
+                {"name": "202610/report-1.csv.gz", "status": "unchanged", "accepted_rows": 0, "error": None},
+            ],
+        },
+        {"source": "azure_cost_details", "provider": "azure", "error": "Azure authentication failed", "files": []},
+    ],
+}
+AWS_SOURCE: Json = {"name": "aws_s3_cur", "provider": "aws"}
+
 
 class FakeApi:
     """Records `(method, *args)` in `calls`; `errors[method]` makes that method raise."""
 
-    def __init__(self, findings: list[Json] | None = None, summary: Json | None = None) -> None:
+    def __init__(
+        self, findings: list[Json] | None = None, summary: Json | None = None, sources: list[Json] | None = None
+    ) -> None:
         self.calls: list[tuple[Any, ...]] = []  # reason: heterogeneous call arguments
         self.errors: dict[str, ApiError] = {}
         self.findings = [FINDING] if findings is None else findings
         self.summary_body = SUMMARY if summary is None else summary
+        self.sources = sources or []
 
     def _record(self, method: str, *args: Any) -> None:  # reason: as above
         self.calls.append((method, *args))
@@ -96,6 +116,14 @@ class FakeApi:
     def remediation_plan(self, finding_id: int) -> Json:
         self._record("remediation_plan", finding_id)
         return PLAN
+
+    def sync_sources(self) -> Json:
+        self._record("sync_sources")
+        return {"sources": self.sources}
+
+    def sync(self, sources: list[str] | None, lookback_days: int | None) -> Json:
+        self._record("sync", sources, lookback_days)
+        return SYNC_REPORT
 
     def run_analysis(self) -> Json:
         self._record("run_analysis")

@@ -6,11 +6,12 @@ No setting has a default in code: a missing value fails fast at startup.
 """
 
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -108,6 +109,76 @@ class RemediationSettings(_Group):
         return project_path(self.templates_file)
 
 
+class SyncTimeoutSettings(_Group):
+    """Timeouts of cloud calls, in seconds."""
+
+    connect_s: float = Field(gt=0)
+    read_s: float = Field(gt=0)
+
+
+class SyncRetrySettings(_Group):
+    """Retries of transient cloud failures (exponential backoff with jitter)."""
+
+    max_attempts: int = Field(ge=1, le=10)
+    backoff_base_s: float = Field(gt=0)
+    backoff_max_s: float = Field(gt=0)
+
+
+class AwsSyncSettings(_Group):
+    """AWS billing exports (CUR / Data Exports) in S3. Setting `bucket` turns the source on."""
+
+    bucket: str | None = Field(pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+    prefix: str = Field(max_length=1024)
+    region: str | None = Field(pattern=r"^[a-z]{2}(-[a-z]+)+-\d$")
+    key_pattern: str
+    max_files: int = Field(gt=0, le=1000)
+
+    @field_validator("key_pattern")
+    @classmethod
+    def _is_regex(cls, value: str) -> str:
+        re.compile(value)
+        return value
+
+    @property
+    def is_configured(self) -> bool:
+        """True when the bucket is set."""
+        return self.bucket is not None
+
+
+class AzureSyncSettings(_Group):
+    """Azure Cost Details API. Setting `scope` turns the source on."""
+
+    scope: str | None = Field(pattern=r"^/(subscriptions|providers/Microsoft\.Billing)/[A-Za-z0-9/._:-]+$")
+    management_url: str = Field(pattern=r"^https://[A-Za-z0-9.-]+$")
+    api_version: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}(-preview)?$")
+    metric: Literal["ActualCost", "AmortizedCost"]
+    poll_interval_s: float = Field(gt=0)
+    poll_timeout_s: float = Field(gt=0)
+    allowed_blob_host_suffix: str = Field(pattern=r"^\.[A-Za-z0-9.-]+$")
+
+    @property
+    def is_configured(self) -> bool:
+        """True when the scope is set."""
+        return self.scope is not None
+
+
+class SyncSettings(_Group):
+    """Manual billing sync from the clouds (ADR 0003)."""
+
+    lookback_days: int = Field(gt=0)
+    max_lookback_days: int = Field(gt=0)
+    timeout: SyncTimeoutSettings
+    retry: SyncRetrySettings
+    aws: AwsSyncSettings
+    azure: AzureSyncSettings
+
+    @model_validator(mode="after")
+    def _lookback_within_max(self) -> Self:
+        if self.lookback_days > self.max_lookback_days:
+            raise ValueError("sync.lookback_days must not exceed sync.max_lookback_days")
+        return self
+
+
 class Settings(BaseSettings):
     """Root settings object. Nested groups are added per milestone."""
 
@@ -136,6 +207,7 @@ class Settings(BaseSettings):
     summary: SummaryConfig
     security: SecuritySettings
     remediation: RemediationSettings
+    sync: SyncSettings
 
     @model_validator(mode="after")
     def _api_key_required_outside_anonymous_environments(self) -> Self:

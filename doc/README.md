@@ -28,3 +28,4 @@ Add a row here for each new feature doc.
 | Remediation (commands and scripts) | [features/remediation.md](features/remediation.md) | Done |
 | Dashboard (Streamlit) | [features/dashboard.md](features/dashboard.md) | Done |
 | Quality gates and docs sweep | [features/quality-gates.md](features/quality-gates.md) | Done |
+| Cloud billing sync (manual, AWS S3 / Azure Cost Details) | [features/cloud-sync.md](features/cloud-sync.md) | In progress (M8) |

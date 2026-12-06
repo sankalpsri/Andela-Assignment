@@ -60,7 +60,8 @@ def _scan(files: list[Path], monkeypatch: pytest.MonkeyPatch) -> int:
 
 def test_secret_scan_flags_a_new_secret(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     leaked = tmp_path / "leak.py"
-    leaked.write_text('aws_secret_access_key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYzq3x7Lp9Qa"\n', encoding="utf-8")
+    fake_key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYzq3x7Lp9Qa"  # pragma: allowlist secret  # fake, for the scanner
+    leaked.write_text(f'aws_secret_access_key = "{fake_key}"\n', encoding="utf-8")
     assert _scan([leaked], monkeypatch) != 0
 
 

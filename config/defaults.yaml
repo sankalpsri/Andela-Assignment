@@ -94,3 +94,31 @@ remediation:
   dry_run_default: true          # exported scripts only print commands unless run with DRY_RUN=0
   export_page_size: 200          # approved findings read per query during export
   filename_prefix: cco-remediation
+
+# Manual billing sync from the clouds (ADR 0003): triggered only by the dashboard button / POST /api/v1/sync.
+# A source exists only when its key setting is set: SYNC__AWS__BUCKET and/or SYNC__AZURE__SCOPE.
+# Credentials are never configured here: AWS uses its standard chain, Azure uses DefaultAzureCredential.
+sync:
+  lookback_days: 35              # files modified / costs incurred in the last N days
+  max_lookback_days: 400         # largest look-back a caller may ask for
+  timeout:
+    connect_s: 5
+    read_s: 60
+  retry:                         # transient failures only (timeouts, throttling, 429, 5xx)
+    max_attempts: 4
+    backoff_base_s: 1
+    backoff_max_s: 20
+  aws:
+    bucket: null                 # SYNC__AWS__BUCKET: S3 bucket receiving the CUR / Data Export
+    prefix: ""                   # SYNC__AWS__PREFIX: key prefix of the export
+    region: null                 # bucket region; null = SDK default
+    key_pattern: '\.csv(\.gz)?$'   # regex on object keys (Parquet is not supported)
+    max_files: 20                # newest matching files per sync
+  azure:
+    scope: null                  # SYNC__AZURE__SCOPE, e.g. /subscriptions/<id> or /providers/Microsoft.Billing/billingAccounts/<id>
+    management_url: https://management.azure.com
+    api_version: "2023-11-01"
+    metric: ActualCost           # ActualCost | AmortizedCost
+    poll_interval_s: 5
+    poll_timeout_s: 300
+    allowed_blob_host_suffix: .blob.core.windows.net   # report downloads must come from here (SSRF guard)

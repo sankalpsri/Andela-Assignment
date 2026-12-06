@@ -273,3 +273,29 @@ Done when: All the new pytest cases for Tests and coverage, ruff/mypy/bandit/pip
 ```
 
 **Outcome:** M7 quality gates and docs sweep: scripts/check.ps1 (ruff lint+format, mypy strict incl. tests, bandit, pip-audit, detect-secrets with reviewed baseline, pytest with 95% coverage floor over app/dashboard/scripts), optional pre-commit config, tests/quality enforcing AGENTS rules (layers, size/nesting limits, banned calls, env access) and docs consistency, ruff D (docstrings) and T20, dashboard logging config. Fixed: CRLF stdin bug in the bash test (WSL), broken PROJECT_PLAN link, risks.md overstating R8/R9/R11. 428 tests passing, 99.28% coverage, all gates green; committed.
+
+---
+
+## Turn 18 — 2026-12-05T23:02:43Z UTC / 2026-12-06 04:32:43 IST — Elapsed: 4h 08m
+
+```
+Is there is an option to fetch billing automatically from AWS/ Azure billing API?
+```
+
+**Outcome:** Answered: no, the MVP is upload-only (ADR 0002 excludes cloud calls); listed the AWS and Azure options. User chose "Plan it as M8". Wrote the M8 plan (AWS S3 billing-export + Azure Cost Details API sync through the existing upload path, read-only credentials, ADR 0003, .gz support, POST /api/v1/sync, dashboard button). No code changed; awaiting go-ahead.
+
+## Turn 19 — Elapsed: 4h 24m
+- Timestamp (UTC): 2026-12-05T23:18:44Z
+
+```
+Don't automatically Scheduled or background sync. It is triggered a button on the Dashboard. The button will only be visible if the relevant environment variables are set.
+```
+
+## Turn 20 — Elapsed: 9h 57m
+- Timestamp (UTC): 2026-12-06T04:51:47Z (logged at commit time)
+
+```
+Add all the required environment key to .env.example file and commit
+```
+
+**Outcome:** `.env.example` now lists every `SYNC__*` setting and `DASHBOARD_TIMEOUT__SYNC_READ_S` (commented, with defaults) plus the AWS/Azure SDK credential variables as commented placeholders. The docs test allows those SDK variables. Documented the sync keys in `configuration.md` and the sync routes in `api.md`, and indexed `cloud-sync.md` (status: in progress). Dashboard sync calls moved to a separate `SyncClient`, because `ApiClient` exceeded the AGENTS limit of 10 public methods. Allowlisted a deliberate fake key in the secret-scanner test. All gates green (477 tests, 95.09% coverage). Committed M8 as a work in progress.

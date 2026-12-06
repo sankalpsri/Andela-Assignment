@@ -8,11 +8,12 @@ import pytest
 from pydantic import SecretStr
 from structlog.testing import capture_logs
 
-from dashboard.api_client import REQUEST_ID_HEADER, ApiClient, ApiError
+from dashboard.api_client import REQUEST_ID_HEADER, ApiClient, ApiError, SyncClient, http_client
 from dashboard.config import DashboardSettings, RetrySettings
 
 PREFIX = "/api/v1"
 FAST_RETRY = RetrySettings(max_attempts=3, backoff_base_s=0.001, backoff_max_s=0.002)
+SYNC_TIMEOUT = httpx2.Timeout(600, connect=3)
 
 type Handler = Callable[[httpx2.Request], httpx2.Response]
 
@@ -35,6 +36,11 @@ class Recorder:
 def _client(handler: Handler) -> ApiClient:
     http = httpx2.Client(transport=httpx2.MockTransport(handler), base_url="http://api.test")
     return ApiClient(http, PREFIX, FAST_RETRY, "X-Actor")
+
+
+def _sync_client(handler: Handler) -> SyncClient:
+    http = httpx2.Client(transport=httpx2.MockTransport(handler), base_url="http://api.test")
+    return SyncClient(http, PREFIX, FAST_RETRY, SYNC_TIMEOUT)
 
 
 def _problem(status: int, detail: str) -> httpx2.Response:
@@ -62,7 +68,7 @@ def test_list_findings_sends_filters_and_paging() -> None:
 def test_from_settings_sends_the_api_key_and_sets_timeouts() -> None:
     base = DashboardSettings(_env_file=None)
     settings = base.model_copy(update={"api_key": SecretStr("dash-key")})
-    api = ApiClient.from_settings(settings)
+    api = ApiClient.from_settings(settings, http_client(settings))
     try:
         http = api._http  # inspecting the configured client
         assert http.headers[settings.api_key_header] == "dash-key"
@@ -73,7 +79,8 @@ def test_from_settings_sends_the_api_key_and_sets_timeouts() -> None:
 
 
 def test_without_api_key_no_key_header_is_sent() -> None:
-    api = ApiClient.from_settings(DashboardSettings(_env_file=None))
+    settings = DashboardSettings(_env_file=None)
+    api = ApiClient.from_settings(settings, http_client(settings))
     try:
         assert "X-API-Key" not in api._http.headers
     finally:
@@ -169,3 +176,35 @@ def test_script_download_uses_the_attachment_filename() -> None:
 def test_script_download_without_filename_falls_back() -> None:
     script = _client(Recorder(httpx2.Response(200, content=b"x"))).script("py")
     assert script.filename == "remediation.py"
+
+
+def test_sync_sources_is_retried() -> None:
+    recorder = Recorder(_problem(503, "busy"), httpx2.Response(200, json={"sources": []}))
+    assert _sync_client(recorder).sync_sources() == {"sources": []}
+    assert [r.url.path for r in recorder.requests] == ["/api/v1/sync/sources"] * 2
+
+
+def test_sync_is_not_retried_and_uses_the_long_timeout() -> None:
+    recorder = Recorder(_problem(502, "AWS S3 list failed"))
+    with pytest.raises(ApiError, match="AWS S3 list failed"):
+        _sync_client(recorder).sync(["aws_s3_cur"], 7)
+    (request,) = recorder.requests
+    assert (request.method, request.url.path) == ("POST", "/api/v1/sync")
+    assert json.loads(request.content) == {"sources": ["aws_s3_cur"], "lookback_days": 7}
+    assert request.extensions["timeout"]["read"] == 600
+
+
+def test_sync_without_options_sends_no_body() -> None:
+    recorder = Recorder(httpx2.Response(200, json={"sources": []}))
+    _sync_client(recorder).sync(None, None)
+    assert recorder.requests[0].content == b""
+
+
+def test_sync_client_from_settings_uses_the_sync_timeout() -> None:
+    settings = DashboardSettings(_env_file=None)
+    http = http_client(settings)
+    try:
+        client = SyncClient.from_settings(settings, http)
+        assert client._timeout.read == settings.timeout.sync_read_s  # inspecting the configured client
+    finally:
+        http.close()

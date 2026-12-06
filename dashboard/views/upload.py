@@ -4,10 +4,13 @@ from collections.abc import Sequence
 from typing import Protocol
 
 import streamlit as st
+import structlog
 
 from dashboard import presenters
-from dashboard.api_client import Json
-from dashboard.context import DashboardApi, PageContext
+from dashboard.api_client import ApiError, Json
+from dashboard.context import DashboardApi, PageContext, SyncApi
+
+logger = structlog.get_logger(__name__)
 
 AUTO_DETECT = "auto-detect"
 
@@ -37,7 +40,9 @@ def upload_files(api: DashboardApi, files: Sequence[NamedFile], kind: str, provi
 
 def _upload_form(ctx: PageContext) -> None:
     with st.form("upload", clear_on_submit=True):
-        files = st.file_uploader("Export files (CSV or JSON)", type=["csv", "json"], accept_multiple_files=True)
+        files = st.file_uploader(
+            "Export files (CSV or JSON, optionally .gz)", type=["csv", "json", "gz"], accept_multiple_files=True
+        )
         kind = st.selectbox("Kind", presenters.UPLOAD_KINDS)
         provider = st.selectbox("Provider", (AUTO_DETECT, *presenters.PROVIDERS))
         submitted = st.form_submit_button("Upload")
@@ -47,6 +52,34 @@ def _upload_form(ctx: PageContext) -> None:
         st.success(presenters.upload_summary(report))
         if report["rejected_samples"]:
             st.dataframe(report["rejected_samples"], hide_index=True)
+
+
+def available_sources(api: SyncApi) -> list[Json]:
+    """Configured billing sources; none (so no sync button) when the API cannot tell."""
+    try:
+        return list(api.sync_sources()["sources"])
+    except ApiError as exc:  # recover: availability unknown → keep the sync section hidden
+        logger.warning("sync_sources_unavailable", status=exc.status)
+        return []
+
+
+def _cloud_sync(ctx: PageContext) -> None:
+    sources = available_sources(ctx.sync)
+    if not sources:
+        return  # hidden unless SYNC__AWS__BUCKET or SYNC__AZURE__SCOPE is set on the API (ADR 0003)
+    st.subheader("Sync from cloud")
+    st.caption(
+        f"Fetches recent billing exports from {presenters.source_labels(sources)}. Files ingested before are skipped."
+    )
+    if not st.button("Sync now", key="sync_now"):
+        return
+    with st.spinner("Fetching billing exports…"):
+        report = ctx.sync.sync(None, None)
+    st.success(presenters.sync_summary(report))
+    st.dataframe(presenters.sync_rows(report), hide_index=True)
+    for message in presenters.sync_errors(report):
+        st.warning(message)
+    st.info("Run the analysis below to update the findings.")
 
 
 def _analysis(ctx: PageContext) -> None:
@@ -68,4 +101,5 @@ def render(ctx: PageContext) -> None:
         ApiError: when an API call fails (shown by the app's error boundary).
     """
     _upload_form(ctx)
+    _cloud_sync(ctx)
     _analysis(ctx)

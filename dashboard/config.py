@@ -31,6 +31,7 @@ class TimeoutSettings(_Group):
 
     connect_s: float = Field(gt=0)
     read_s: float = Field(gt=0)
+    sync_read_s: float = Field(gt=0)
 
 
 class RetrySettings(_Group):

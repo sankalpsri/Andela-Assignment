@@ -35,3 +35,11 @@ class AuthenticationError(CCOError):
 
 class RemediationError(CCOError):
     """A remediation plan cannot be generated safely (unsupported kind, invalid resource ID, missing value)."""
+
+
+class ProviderError(CCOError):
+    """An upstream cloud call failed (→ 502)."""
+
+
+class ProviderTimeoutError(ProviderError):
+    """An upstream cloud call timed out (→ 504)."""

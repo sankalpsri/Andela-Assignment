@@ -2,12 +2,13 @@
 
 from typing import Any
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
 from app.config.settings import Settings
 from dashboard import presenters
-from dashboard.api_client import ApiClient, ApiError
+from dashboard.api_client import ApiClient, ApiError, SyncClient
 from dashboard.config import RetrySettings
 from tests.conftest import SAMPLE_DIR, SAMPLE_UPLOADS
 
@@ -59,3 +60,12 @@ def test_dashboard_choices_match_the_api_enums(client: TestClient) -> None:
     assert _enum(openapi, "Confidence") == set(presenters.CONFIDENCES)
     assert _enum(openapi, "FindingAction") == set(presenters.ACTIONS)
     assert _enum(openapi, "ScriptFormat") == set(presenters.SCRIPT_FORMATS)
+
+
+def test_sync_contract_without_configured_sources(client: TestClient, settings: Settings) -> None:
+    sync = SyncClient(client, settings.api_v1_prefix, NO_RETRY, httpx2.Timeout(5))
+    assert sync.sync_sources() == {"sources": []}  # no SYNC__* setting → the dashboard hides the button
+    with pytest.raises(ApiError) as caught:
+        sync.sync(None, None)
+    assert caught.value.status == 422
+    assert "no sync sources are configured" in caught.value.message

@@ -19,6 +19,11 @@ FEATURE_DOCS = sorted(path for path in (DOC / "features").glob("*.md") if not pa
 _LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 _ENV_LINE = re.compile(r"^#?\s*([A-Z][A-Z0-9_]*)=")
 SETTINGS_MODELS: list[tuple[type[BaseModel], str]] = [(Settings, ""), (DashboardSettings, "DASHBOARD_")]
+# Read by the cloud SDKs' own credential chains (boto3, azure-identity), not by our settings (ADR 0003).
+SDK_CREDENTIAL_VARS = frozenset(
+    {"AWS_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AZURE_TENANT_ID", "AZURE_CLIENT_ID",
+     "AZURE_CLIENT_SECRET"}
+)  # fmt: skip
 
 
 def _leaf_paths(model: type[BaseModel], prefix: tuple[str, ...] = ()) -> Iterator[tuple[str, ...]]:
@@ -55,7 +60,7 @@ def _env_example_keys() -> list[str]:
 
 
 def test_env_example_only_names_real_settings() -> None:
-    known = {_env_name(prefix, path) for _, prefix, path in SETTING_KEYS}
+    known = {_env_name(prefix, path) for _, prefix, path in SETTING_KEYS} | SDK_CREDENTIAL_VARS
     unknown = [key for key in _env_example_keys() if key not in known]
     assert _env_example_keys(), ".env.example lists no settings"
     assert not unknown, f".env.example names unknown settings: {unknown}"

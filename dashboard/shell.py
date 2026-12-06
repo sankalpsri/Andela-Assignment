@@ -6,9 +6,9 @@ from contextlib import contextmanager
 import streamlit as st
 import structlog
 
-from dashboard.api_client import ApiClient, ApiError
+from dashboard.api_client import ApiClient, ApiError, SyncClient, http_client
 from dashboard.config import DashboardSettings
-from dashboard.context import DashboardApi, PageContext
+from dashboard.context import DashboardApi, PageContext, SyncApi
 from dashboard.logging_setup import configure_logging
 from dashboard.views import findings, overview, scripts, upload
 
@@ -20,7 +20,8 @@ PAGES: dict[str, Callable[[PageContext], None]] = {
     "Findings": findings.render,
     "Scripts": scripts.render,
 }
-API_SLOT = "dashboard_api"  # session_state slot; tests put a fake API here
+API_SLOT = "dashboard_api"  # session_state slots; tests put fakes here
+SYNC_SLOT = "dashboard_sync"
 # Expected client errors (bad state or input) are warnings; everything else is an error.
 _NOTICE_BY_STATUS: dict[int | None, Callable[[str], object]] = {404: st.warning, 409: st.warning, 422: st.warning}
 
@@ -34,14 +35,22 @@ def load_settings() -> DashboardSettings:
 
 
 @st.cache_resource
-def _shared_client() -> ApiClient:
-    return ApiClient.from_settings(load_settings())
+def _shared_clients() -> tuple[ApiClient, SyncClient]:
+    settings = load_settings()
+    http = http_client(settings)  # one connection pool for both clients
+    return ApiClient.from_settings(settings, http), SyncClient.from_settings(settings, http)
 
 
 def current_api() -> DashboardApi:
     """The injected API if any (tests), else the process-wide client."""
     injected: DashboardApi | None = st.session_state.get(API_SLOT)
-    return injected if injected is not None else _shared_client()
+    return injected if injected is not None else _shared_clients()[0]
+
+
+def current_sync() -> SyncApi:
+    """The injected sync API if any (tests), else the process-wide client."""
+    injected: SyncApi | None = st.session_state.get(SYNC_SLOT)
+    return injected if injected is not None else _shared_clients()[1]
 
 
 @contextmanager
@@ -63,4 +72,4 @@ def main() -> None:
     actor = st.sidebar.text_input("Acting as", value=settings.actor, help="Recorded in the audit trail.")
     st.title(page)
     with error_boundary():
-        PAGES[page](PageContext(current_api(), settings, actor.strip() or settings.actor))
+        PAGES[page](PageContext(current_api(), current_sync(), settings, actor.strip() or settings.actor))

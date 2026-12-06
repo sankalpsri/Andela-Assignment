@@ -62,74 +62,31 @@ def _log_retry(state: RetryCallState) -> None:
     logger.warning("api_retry", attempt=state.attempt_number, delay_s=round(delay, 3))
 
 
-class ApiClient:
-    """Typed wrapper around the `/api/v1` endpoints the dashboard uses."""
+def http_client(settings: DashboardSettings) -> httpx2.Client:
+    """The shared connection pool: base URL, default timeouts and the API key header."""
+    headers = {settings.api_key_header: settings.api_key.get_secret_value()} if settings.api_key else {}
+    timeout = httpx2.Timeout(settings.timeout.read_s, connect=settings.timeout.connect_s)
+    return httpx2.Client(base_url=settings.api_base_url, timeout=timeout, headers=headers)
 
-    def __init__(self, http: httpx2.Client, prefix: str, retry: RetrySettings, actor_header: str) -> None:
+
+class _Transport:
+    """One call to the API: request ID, retries for idempotent calls, friendly errors."""
+
+    def __init__(self, http: httpx2.Client, prefix: str, retry: RetrySettings) -> None:
         self._http = http
         self._prefix = prefix
         self._retry = retry
-        self._actor_header = actor_header
 
-    @classmethod
-    def from_settings(cls, settings: DashboardSettings) -> "ApiClient":
-        """Client with the configured base URL, timeouts and API key."""
-        headers = {settings.api_key_header: settings.api_key.get_secret_value()} if settings.api_key else {}
-        timeout = httpx2.Timeout(settings.timeout.read_s, connect=settings.timeout.connect_s)
-        http = httpx2.Client(base_url=settings.api_base_url, timeout=timeout, headers=headers)
-        return cls(http, settings.api_prefix, settings.retry, settings.actor_header)
+    def json(self, method: str, path: str, *, is_retryable: bool, **kwargs: Any) -> Json:  # reason: httpx kwargs
+        """The JSON body of a successful call.
 
-    def close(self) -> None:
-        """Release the connection pool."""
-        self._http.close()
-
-    # --- idempotent calls: retried on transient errors ----------------------------------------
-    def summary(self) -> Json:
-        """`GET /summary`."""
-        return self._json("GET", "/summary", is_retryable=True)
-
-    def list_findings(self, filters: Params, limit: int, offset: int) -> Json:
-        """`GET /findings` with filters and paging."""
-        params = {**filters, "limit": limit, "offset": offset}
-        return self._json("GET", "/findings", is_retryable=True, params=params)
-
-    def get_finding(self, finding_id: int) -> Json:
-        """`GET /findings/{id}` (finding and audit trail)."""
-        return self._json("GET", f"/findings/{finding_id}", is_retryable=True)
-
-    def remediation_plan(self, finding_id: int) -> Json:
-        """`GET /findings/{id}/remediation`."""
-        return self._json("GET", f"/findings/{finding_id}/remediation", is_retryable=True)
-
-    def run_analysis(self) -> Json:
-        """`POST /analysis/run` (idempotent: findings are upserted)."""
-        return self._json("POST", "/analysis/run", is_retryable=True)
-
-    def script(self, script_format: str) -> DownloadedScript:
-        """`GET /remediation/script` as a downloadable file."""
-        response = self._send("GET", "/remediation/script", is_retryable=True, params={"format": script_format})
-        match = _FILENAME.search(response.headers.get("content-disposition", ""))
-        filename = match.group(1) if match else f"remediation.{script_format}"
-        return DownloadedScript(filename, response.headers.get("content-type", ""), response.content)
-
-    # --- non-idempotent calls: never retried ------------------------------------------------------
-    def upload(self, filename: str, content: bytes, kind: str, provider: str | None) -> Json:
-        """`POST /uploads` (a retry would hit the duplicate guard, so none)."""
-        data = {"kind": kind, **({"provider": provider} if provider else {})}
-        return self._json("POST", "/uploads", is_retryable=False, data=data, files={"file": (filename, content)})
-
-    def act(self, finding_id: int, action: str, actor: str, note: str | None) -> Json:
-        """`POST /findings/{id}/{action}` → `{finding, audit}` (a retry would be a 409, so none)."""
-        body = {"note": note} if note else None
-        headers = {self._actor_header: actor}
-        return self._json("POST", f"/findings/{finding_id}/{action}", is_retryable=False, json=body, headers=headers)
-
-    # --- plumbing -----------------------------------------------------------------------------
-    def _json(self, method: str, path: str, *, is_retryable: bool, **kwargs: Any) -> Json:  # reason: httpx kwargs
-        body: Json = self._send(method, path, is_retryable=is_retryable, **kwargs).json()
+        Raises:
+            ApiError: on any failure, with a user-facing message.
+        """
+        body: Json = self.send(method, path, is_retryable=is_retryable, **kwargs).json()
         return body
 
-    def _send(self, method: str, path: str, *, is_retryable: bool, **kwargs: Any) -> httpx2.Response:  # reason: httpx
+    def send(self, method: str, path: str, *, is_retryable: bool, **kwargs: Any) -> httpx2.Response:  # reason: httpx
         """One call, retried when idempotent.
 
         Raises:
@@ -168,3 +125,88 @@ class ApiClient:
             before_sleep=_log_retry,
             reraise=True,
         )
+
+
+class ApiClient:
+    """Typed wrapper around the findings, upload, analysis and script endpoints."""
+
+    def __init__(self, http: httpx2.Client, prefix: str, retry: RetrySettings, actor_header: str) -> None:
+        self._http = http
+        self._transport = _Transport(http, prefix, retry)
+        self._actor_header = actor_header
+
+    @classmethod
+    def from_settings(cls, settings: DashboardSettings, http: httpx2.Client) -> "ApiClient":
+        """Client over the shared connection pool (see `http_client`)."""
+        return cls(http, settings.api_prefix, settings.retry, settings.actor_header)
+
+    def close(self) -> None:
+        """Release the connection pool."""
+        self._http.close()
+
+    # --- idempotent calls: retried on transient errors ----------------------------------------
+    def summary(self) -> Json:
+        """`GET /summary`."""
+        return self._transport.json("GET", "/summary", is_retryable=True)
+
+    def list_findings(self, filters: Params, limit: int, offset: int) -> Json:
+        """`GET /findings` with filters and paging."""
+        params = {**filters, "limit": limit, "offset": offset}
+        return self._transport.json("GET", "/findings", is_retryable=True, params=params)
+
+    def get_finding(self, finding_id: int) -> Json:
+        """`GET /findings/{id}` (finding and audit trail)."""
+        return self._transport.json("GET", f"/findings/{finding_id}", is_retryable=True)
+
+    def remediation_plan(self, finding_id: int) -> Json:
+        """`GET /findings/{id}/remediation`."""
+        return self._transport.json("GET", f"/findings/{finding_id}/remediation", is_retryable=True)
+
+    def run_analysis(self) -> Json:
+        """`POST /analysis/run` (idempotent: findings are upserted)."""
+        return self._transport.json("POST", "/analysis/run", is_retryable=True)
+
+    def script(self, script_format: str) -> DownloadedScript:
+        """`GET /remediation/script` as a downloadable file."""
+        params = {"format": script_format}
+        response = self._transport.send("GET", "/remediation/script", is_retryable=True, params=params)
+        match = _FILENAME.search(response.headers.get("content-disposition", ""))
+        filename = match.group(1) if match else f"remediation.{script_format}"
+        return DownloadedScript(filename, response.headers.get("content-type", ""), response.content)
+
+    # --- non-idempotent calls: never retried ------------------------------------------------------
+    def upload(self, filename: str, content: bytes, kind: str, provider: str | None) -> Json:
+        """`POST /uploads` (a retry would hit the duplicate guard, so none)."""
+        data = {"kind": kind, **({"provider": provider} if provider else {})}
+        files = {"file": (filename, content)}
+        return self._transport.json("POST", "/uploads", is_retryable=False, data=data, files=files)
+
+    def act(self, finding_id: int, action: str, actor: str, note: str | None) -> Json:
+        """`POST /findings/{id}/{action}` → `{finding, audit}` (a retry would be a 409, so none)."""
+        body = {"note": note} if note else None
+        headers = {self._actor_header: actor}
+        path = f"/findings/{finding_id}/{action}"
+        return self._transport.json("POST", path, is_retryable=False, json=body, headers=headers)
+
+
+class SyncClient:
+    """The cloud billing sync endpoints (ADR 0003), with their own long timeout."""
+
+    def __init__(self, http: httpx2.Client, prefix: str, retry: RetrySettings, timeout: httpx2.Timeout) -> None:
+        self._transport = _Transport(http, prefix, retry)
+        self._timeout = timeout
+
+    @classmethod
+    def from_settings(cls, settings: DashboardSettings, http: httpx2.Client) -> "SyncClient":
+        """Client over the shared connection pool, with `timeout.sync_read_s` for the sync call."""
+        timeout = httpx2.Timeout(settings.timeout.sync_read_s, connect=settings.timeout.connect_s)
+        return cls(http, settings.api_prefix, settings.retry, timeout)
+
+    def sync_sources(self) -> Json:
+        """`GET /sync/sources`: configured billing sources (empty → no sync button). Retried."""
+        return self._transport.json("GET", "/sync/sources", is_retryable=True)
+
+    def sync(self, sources: list[str] | None, lookback_days: int | None) -> Json:
+        """`POST /sync`. Not retried: it can run for minutes (a re-run is safe)."""
+        body = {key: value for key, value in (("sources", sources), ("lookback_days", lookback_days)) if value}
+        return self._transport.json("POST", "/sync", is_retryable=False, json=body or None, timeout=self._timeout)

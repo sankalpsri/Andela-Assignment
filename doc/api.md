@@ -6,7 +6,7 @@ Base path: `/api/v1`. When `SECURITY__API_KEY` is set, every route except `/heal
 | Method | Path | Description | Feature doc |
 |---|---|---|---|
 | GET | `/api/v1/health` | Liveness: `{status, app, version, environment}`, no I/O | n/a |
-| POST | `/api/v1/uploads` | Multipart: `file` (`.csv`/`.json`), `kind` (`billing`\|`inventory`\|`metrics`), optional `provider` (`aws`\|`azure`; checked against the detected format). Returns **201** with an upload report: `upload`, `source_format`, `accepted_rows`, `skipped_rows`, `rejected_rows`, `rejected_samples[{row_number, reason}]`. | [ingestion](features/ingestion.md) |
+| POST | `/api/v1/uploads` | Multipart: `file` (`.csv`/`.json`, optionally `.gz`), `kind` (`billing`\|`inventory`\|`metrics`), optional `provider` (`aws`\|`azure`; checked against the detected format). Returns **201** with an upload report: `upload`, `source_format`, `accepted_rows`, `skipped_rows`, `rejected_rows`, `rejected_samples[{row_number, reason}]`. | [ingestion](features/ingestion.md) |
 | GET | `/api/v1/uploads?limit=&offset=` | Newest first. Returns `{items, total, limit, offset}`. `limit` ≤ `PAGINATION__MAX_LIMIT`. | [ingestion](features/ingestion.md) |
 | GET | `/api/v1/uploads/{id}` | One upload | [ingestion](features/ingestion.md) |
 
@@ -17,6 +17,8 @@ Base path: `/api/v1`. When `SECURITY__API_KEY` is set, every route except `/heal
 | GET | `/api/v1/remediation/script?format=sh\|py` | Download (`Content-Disposition: attachment`) a script for **approved** findings only, dry-run by default (`DRY_RUN=0` to execute). Findings that can't be generated are listed as skipped in its header. 422 when nothing is approved or nothing could be generated. | [remediation](features/remediation.md) |
 | GET | `/api/v1/summary` | `{findings_by_status, currencies: [{currency, total_spend, period_start, period_end, potential_monthly_savings, approved_monthly_savings, breakdowns: {rule, provider, region: [{key, findings, monthly_savings}]}}]}`. Currencies are never added together (R10). | [findings-workflow](features/findings-workflow.md) |
 | POST | `/api/v1/analysis/run` | Run all enabled rules over everything uploaded and upsert the findings (re-runnable; status kept). Returns `{reference_date, resources_analyzed, findings_total, findings_by_rule: {rule_id: {high, suspected}}, failures: [{rule_id, resource_id, error}]}`. A failing rule never fails the request. 503 on database failure. | [rule-engine](features/rule-engine.md) |
+| GET | `/api/v1/sync/sources` | Configured billing sources `{sources: [{name, provider}]}`: `aws_s3_cur` when `SYNC__AWS__BUCKET` is set, `azure_cost_details` when `SYNC__AZURE__SCOPE` is set. Empty means sync is off (the dashboard hides its button). | [cloud-sync](features/cloud-sync.md) |
+| POST | `/api/v1/sync` | Manual billing sync (no schedule). Optional body `{sources?: [name], lookback_days?: int}`. Fetches recent billing files read-only and ingests them like uploads. Returns `{window: {start, end}, sources: [{source, provider, error, files: [{name, status: ingested\|unchanged\|failed, accepted_rows, error}]}]}`. A failing source is reported in its `error` and never fails the request. 422 when no source is configured, a source is unknown or `lookback_days` is out of range. | [cloud-sync](features/cloud-sync.md) |
 
 ### Upload errors
 | Status | When |

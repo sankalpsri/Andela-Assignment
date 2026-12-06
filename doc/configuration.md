@@ -83,6 +83,31 @@ Patterns are Python regular expressions (`re.search`). "Per provider" values are
 | `rules.old_snapshot.resource_types` | list | `[snapshot]` | |
 | `RULES__OLD_SNAPSHOT__MAX_AGE_DAYS` | int > 0 | `90` | Snapshots at least this old are flagged |
 
+## Cloud billing sync (`sync.*`, ADR 0003)
+Sync runs only on demand (the dashboard's **Sync now** button or `POST /api/v1/sync`); there is no schedule. A source exists only when its key setting is set: `SYNC__AWS__BUCKET` for AWS, `SYNC__AZURE__SCOPE` for Azure. With neither, `GET /api/v1/sync/sources` returns no sources and the dashboard hides the button. Needs `uv sync --extra cloud`. Credentials are never app settings: boto3 reads `AWS_PROFILE` / `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` / an IAM role, and azure-identity reads `AZURE_TENANT_ID` + `AZURE_CLIENT_ID` + `AZURE_CLIENT_SECRET` / `az login` / a managed identity. See [security.md](security.md) for the minimum permissions.
+
+| Key (env name) | Type | Default | Description |
+|---|---|---|---|
+| `SYNC__LOOKBACK_DAYS` | int > 0 | `35` | Days back from today fetched when the request gives no `lookback_days` |
+| `SYNC__MAX_LOOKBACK_DAYS` | int > 0 | `400` | Largest `lookback_days` a request may ask for (above it: 422); `lookback_days` must not exceed it |
+| `SYNC__TIMEOUT__CONNECT_S` | float > 0 | `5` | Connect timeout for S3 and Azure calls (seconds) |
+| `SYNC__TIMEOUT__READ_S` | float > 0 | `60` | Read timeout for S3 and Azure calls (seconds) |
+| `SYNC__RETRY__MAX_ATTEMPTS` | int 1–10 | `4` | Attempts for transient failures (timeouts, throttling, 429, 5xx); access errors are never retried |
+| `SYNC__RETRY__BACKOFF_BASE_S` | float > 0 | `1` | Exponential backoff multiplier, also the jitter |
+| `SYNC__RETRY__BACKOFF_MAX_S` | float > 0 | `20` | Longest wait between attempts |
+| `SYNC__AWS__BUCKET` | S3 bucket name \| null | `null` | Bucket holding the CUR / Data Export files. Setting it turns the AWS source on |
+| `SYNC__AWS__PREFIX` | str | `""` | Key prefix of the export (e.g. `cur/my-report/`) |
+| `SYNC__AWS__REGION` | AWS region \| null | `null` | Bucket region; `null` = the AWS default chain |
+| `SYNC__AWS__KEY_PATTERN` | regex | `\.csv(\.gz)?$` | Keys to fetch (manifests and Parquet are skipped) |
+| `SYNC__AWS__MAX_FILES` | int 1–1000 | `20` | Newest matching files fetched per sync |
+| `SYNC__AZURE__SCOPE` | `/subscriptions/…` or `/providers/Microsoft.Billing/…` \| null | `null` | Cost Details scope. Setting it turns the Azure source on |
+| `SYNC__AZURE__MANAGEMENT_URL` | https URL | `https://management.azure.com` | Azure Resource Manager endpoint (sovereign clouds differ) |
+| `SYNC__AZURE__API_VERSION` | `YYYY-MM-DD[-preview]` | `2023-11-01` | Cost Details API version |
+| `SYNC__AZURE__METRIC` | `ActualCost` \| `AmortizedCost` | `ActualCost` | Cost metric of the report |
+| `SYNC__AZURE__POLL_INTERVAL_S` | float > 0 | `5` | Wait between report status checks |
+| `SYNC__AZURE__POLL_TIMEOUT_S` | float > 0 | `300` | Give up (504) when the report is not ready by then |
+| `SYNC__AZURE__ALLOWED_BLOB_HOST_SUFFIX` | `.host.suffix` | `.blob.core.windows.net` | Report download URLs must be https on a host with this suffix (SSRF guard) |
+
 ## Export formats (`config/ingestion_schemas.yaml`)
 Each schema describes one export format as data: `kind`, `provider` (or `provider_field` for mixed files), a `signature` of fields that must be present, field paths (dotted, with list indices; a list of candidates is tried in order), `date_formats` (`iso` or strptime patterns), `include_only` / `skip_if_missing` filters, `constants`, `tag_prefix` / `tags_json_field` and `default_currency`.
 `id_case` sets ID canonicalization per provider (`azure: lower`), and `resource_type_rules` are ordered regexes over `resource_id` and `usage_type`.
@@ -105,6 +130,7 @@ The dashboard has its own settings, because it is a separate process that only t
 | `DASHBOARD_LOGGING__FORMAT` | `console` \| `json` | `console` | Pretty console lines or one JSON object per line |
 | `DASHBOARD_TIMEOUT__CONNECT_S` | float > 0 | `3` | Connect timeout (seconds) |
 | `DASHBOARD_TIMEOUT__READ_S` | float > 0 | `60` | Read timeout (seconds); uploads and analysis can take a few seconds |
+| `DASHBOARD_TIMEOUT__SYNC_READ_S` | float > 0 | `600` | Read timeout for **Sync now** (a cloud sync can take minutes while Azure prepares its report) |
 | `DASHBOARD_RETRY__MAX_ATTEMPTS` | int 1–10 | `3` | Attempts for idempotent calls (GETs, run analysis). Uploads and status changes are never retried |
 | `DASHBOARD_RETRY__BACKOFF_BASE_S` | float > 0 | `0.5` | Exponential backoff multiplier, also the jitter |
 | `DASHBOARD_RETRY__BACKOFF_MAX_S` | float > 0 | `5` | Longest wait between attempts |

@@ -6,7 +6,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from dashboard.api_client import ApiError
-from dashboard.shell import API_SLOT
+from dashboard.shell import API_SLOT, SYNC_SLOT
 from tests.dashboard.fakes import FINDING, FakeApi
 
 APP = Path(__file__).resolve().parents[2] / "dashboard" / "app.py"
@@ -16,6 +16,7 @@ TIMEOUT_S = 30  # first run imports Streamlit and the pages
 def _open(page: str, api: FakeApi) -> AppTest:
     app = AppTest.from_file(str(APP), default_timeout=TIMEOUT_S)
     app.session_state[API_SLOT] = api
+    app.session_state[SYNC_SLOT] = api  # FakeApi fakes both
     app.run()
     app.sidebar.radio[0].set_value(page).run()
     assert not app.exception, app.exception

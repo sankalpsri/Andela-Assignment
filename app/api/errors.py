@@ -15,6 +15,8 @@ from app.core.errors import (
     NotFoundError,
     PayloadTooLargeError,
     PersistenceError,
+    ProviderError,
+    ProviderTimeoutError,
     RemediationError,
     ValidationError,
 )
@@ -31,6 +33,8 @@ _STATUS_BY_ERROR: dict[type[CCOError], HTTPStatus] = {
     ConflictError: HTTPStatus.CONFLICT,
     PersistenceError: HTTPStatus.SERVICE_UNAVAILABLE,
     ConfigurationError: HTTPStatus.INTERNAL_SERVER_ERROR,
+    ProviderError: HTTPStatus.BAD_GATEWAY,
+    ProviderTimeoutError: HTTPStatus.GATEWAY_TIMEOUT,
 }
 
 

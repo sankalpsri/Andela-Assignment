@@ -1,16 +1,21 @@
 """Composition root: the only place where concrete implementations are constructed and wired."""
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
+import httpx2
+
 from app.config.ingestion import load_ingestion_config
 from app.config.remediation import load_remediation_templates
-from app.config.settings import Settings
+from app.config.settings import Settings, SyncSettings
+from app.core.errors import ConfigurationError
 from app.core.findings.service import FindingService
 from app.core.findings.summary import SummaryService
 from app.core.ingestion.classifier import ResourceTypeClassifier
 from app.core.ingestion.normalizer import MappedNormalizer
-from app.core.ingestion.readers import CsvReader, JsonReader
+from app.core.ingestion.readers import CsvReader, GzipReader, JsonReader
 from app.core.ingestion.registry import NormalizerRegistry, ReaderRegistry
 from app.core.ingestion.service import IngestionLimits, UploadService
 from app.core.interfaces import Clock, RecordReader, UnitOfWork, WorkflowRepositories
@@ -23,12 +28,18 @@ from app.core.rules.aggregator import AggregationSettings, UsageAggregator
 from app.core.rules.catalog import build_rules
 from app.core.rules.engine import RuleEngine
 from app.core.rules.service import AnalysisService
+from app.core.sync.base import BillingSource
+from app.core.sync.models import SyncLimits
+from app.core.sync.service import SyncService
 from app.core.time import SystemClock
 from app.db.analysis_repositories import SqlAnalysisRepositories
 from app.db.database import Database
 from app.db.finding_repositories import SqlWorkflowRepositories
 from app.db.repositories import SqlIngestionRepositories
 from app.db.unit_of_work import SqlUnitOfWork
+from app.providers.resilience import RetryPolicy, SourceLimits
+
+CLOUD_EXTRA_HINT = "cloud sync needs the optional 'cloud' dependencies: python -m uv sync --extra cloud"
 
 
 @dataclass(frozen=True)
@@ -40,6 +51,7 @@ class Services:
     findings: FindingService
     summary: SummaryService
     remediation: RemediationService
+    sync: SyncService
 
 
 @dataclass(frozen=True)
@@ -53,6 +65,7 @@ class Container:
 
     def close(self) -> None:
         """Release resources held by the container."""
+        self.services.sync.close()
         self.database.dispose()
 
 
@@ -65,7 +78,9 @@ def build_upload_service(settings: Settings, database: Database) -> UploadServic
     config = load_ingestion_config(settings.ingestion.schemas_path)
     classifier = ResourceTypeClassifier(config.resource_type_rules)
     normalizers = [MappedNormalizer(schema, classifier, config.id_case) for schema in config.schemas]
-    readers: list[RecordReader] = [CsvReader(), JsonReader(settings.ingestion.json_envelopes)]
+    plain: list[RecordReader] = [CsvReader(), JsonReader(settings.ingestion.json_envelopes)]
+    max_bytes = settings.ingestion.max_upload_bytes
+    readers: list[RecordReader] = [*plain, *(GzipReader(reader, max_bytes) for reader in plain)]
     limits = IngestionLimits(
         max_upload_bytes=settings.ingestion.max_upload_bytes,
         chunk_size=settings.ingestion.chunk_size,
@@ -114,6 +129,71 @@ def build_remediation_service(
     return RemediationService(workflow, generators, renderers, options, clock)
 
 
+def _source_limits(settings: Settings) -> SourceLimits:
+    retry = settings.sync.retry
+    policy = RetryPolicy(retry.max_attempts, retry.backoff_base_s, retry.backoff_max_s)
+    return SourceLimits(policy, settings.ingestion.max_upload_bytes)
+
+
+def build_aws_source(settings: Settings) -> BillingSource:
+    """S3 export source with a boto3 client (SDK retries off: tenacity retries instead).
+
+    Raises:
+        ConfigurationError: if the `cloud` extra is not installed.
+    """
+    try:
+        import boto3
+        from botocore.config import Config
+
+        from app.providers.aws_s3_cur import AwsCurS3Source
+    except ImportError as exc:  # translate: missing optional dependency
+        raise ConfigurationError(CLOUD_EXTRA_HINT) from exc
+    sync = settings.sync
+    config = Config(
+        connect_timeout=sync.timeout.connect_s,
+        read_timeout=sync.timeout.read_s,
+        retries={"max_attempts": 1, "mode": "standard"},
+    )
+    client = boto3.client("s3", region_name=sync.aws.region, config=config)
+    return AwsCurS3Source(client, sync.aws, _source_limits(settings))
+
+
+def build_azure_source(settings: Settings) -> BillingSource:
+    """Cost Details source with `DefaultAzureCredential` and a time-limited HTTP client.
+
+    Raises:
+        ConfigurationError: if the `cloud` extra is not installed.
+    """
+    try:
+        from azure.identity import DefaultAzureCredential
+
+        from app.providers.azure_cost_details import AzureCostDetailsSource
+    except ImportError as exc:  # translate: missing optional dependency
+        raise ConfigurationError(CLOUD_EXTRA_HINT) from exc
+    timeout = settings.sync.timeout
+    http = httpx2.Client(timeout=httpx2.Timeout(timeout.read_s, connect=timeout.connect_s))
+    credential = DefaultAzureCredential()
+    return AzureCostDetailsSource(http, credential, settings.sync.azure, _source_limits(settings), time.sleep)
+
+
+# A source is built only when its key setting is present (ADR 0003): SYNC__AWS__BUCKET, SYNC__AZURE__SCOPE.
+SOURCE_BUILDERS: dict[str, tuple[Callable[[SyncSettings], bool], Callable[[Settings], BillingSource]]] = {
+    "aws_s3_cur": (lambda sync: sync.aws.is_configured, build_aws_source),
+    "azure_cost_details": (lambda sync: sync.azure.is_configured, build_azure_source),
+}
+
+
+def build_sync_service(settings: Settings, uploads: UploadService, clock: Clock) -> SyncService:
+    """Wire the configured billing sources (none when no sync setting is set).
+
+    Raises:
+        ConfigurationError: if a source is configured but the `cloud` extra is missing.
+    """
+    sources = [build(settings) for is_configured, build in SOURCE_BUILDERS.values() if is_configured(settings.sync)]
+    limits = SyncLimits(settings.sync.lookback_days, settings.sync.max_lookback_days)
+    return SyncService(sources, uploads, clock, limits)
+
+
 def build_container(settings: Settings) -> Container:
     """Build and initialize all dependencies (creates database tables).
 
@@ -125,15 +205,17 @@ def build_container(settings: Settings) -> Container:
     database.create_schema()
     clock = SystemClock()
     workflow = SqlUnitOfWork(database, SqlWorkflowRepositories)
+    uploads = build_upload_service(settings, database)
     return Container(
         settings=settings,
         database=database,
         clock=clock,
         services=Services(
-            uploads=build_upload_service(settings, database),
+            uploads=uploads,
             analysis=build_analysis_service(settings, database, clock),
             findings=FindingService(workflow, settings.findings.transitions, clock),
             summary=SummaryService(workflow, settings.summary),
             remediation=build_remediation_service(settings, workflow, clock),
+            sync=build_sync_service(settings, uploads, clock),
         ),
     )
