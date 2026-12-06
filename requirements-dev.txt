@@ -19,13 +19,23 @@ attrs==26.1.0
     # via
     #   jsonschema
     #   referencing
+azure-core==1.41.0
+    # via azure-identity
+azure-identity==1.27.1
 bandit==1.9.4
 boolean-py==5.0
     # via license-expression
+boto3==1.44.19
+botocore==1.44.19
+    # via
+    #   boto3
+    #   s3transfer
 cachecontrol==0.15.0
     # via pip-audit
 certifi==2026.11.20
     # via requests
+cffi==2.1.1 ; platform_python_implementation != 'PyPy'
+    # via cryptography
 charset-normalizer==3.5.3
     # via requests
 click==8.5.1
@@ -38,6 +48,11 @@ colorama==0.4.6 ; sys_platform == 'win32'
     #   pytest
 coverage==7.18.0
     # via pytest-cov
+cryptography==50.0.2
+    # via
+    #   azure-identity
+    #   msal
+    #   pyjwt
 cyclonedx-python-lib==11.14.0
     # via pip-audit
 defusedxml==0.7.1
@@ -72,6 +87,10 @@ jinja2==3.1.6
     # via
     #   altair
     #   pydeck
+jmespath==1.1.0
+    # via
+    #   boto3
+    #   botocore
 jsonschema==4.26.0
     # via altair
 jsonschema-specifications==2025.9.1
@@ -86,6 +105,12 @@ markupsafe==3.0.4
     # via jinja2
 mdurl==0.1.2
     # via markdown-it-py
+msal==1.39.0
+    # via
+    #   azure-identity
+    #   msal-extensions
+msal-extensions==1.3.1
+    # via azure-identity
 msgpack==1.2.4
     # via cachecontrol
 mypy==2.4.1
@@ -136,6 +161,8 @@ py-serializable==2.2.0
     # via cyclonedx-python-lib
 pyarrow==26.0.1
     # via streamlit
+pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+    # via cffi
 pydantic==2.14.4
     # via
     #   fastapi
@@ -150,13 +177,17 @@ pygments==2.21.0
     # via
     #   pytest
     #   rich
+pyjwt==2.15.1
+    # via msal
 pyparsing==3.3.3
     # via pip-requirements-parser
 pytest==9.2.0
     # via pytest-cov
 pytest-cov==7.1.0
-python-dateutil==4.0.0
-    # via pandas
+python-dateutil==2.9.0.post0
+    # via
+    #   botocore
+    #   pandas
 python-dotenv==1.2.4
     # via
     #   pydantic-settings
@@ -177,8 +208,10 @@ referencing==0.37.0
     #   jsonschema-specifications
 requests==2.34.2
     # via
+    #   azure-core
     #   cachecontrol
     #   detect-secrets
+    #   msal
     #   pip-audit
     #   streamlit
 rich==15.0.0
@@ -190,6 +223,10 @@ rpds-py==2026.9.1
     #   jsonschema
     #   referencing
 ruff==0.17.6
+s3transfer==0.19.3
+    # via boto3
+six==1.17.0
+    # via python-dateutil
 sortedcontainers==2.4.0
     # via cyclonedx-python-lib
 sqlalchemy==2.1.10
@@ -219,6 +256,8 @@ typing-extensions==4.16.0
     # via
     #   altair
     #   anyio
+    #   azure-core
+    #   azure-identity
     #   fastapi
     #   mypy
     #   opentelemetry-api
@@ -233,12 +272,12 @@ typing-inspection==0.4.5
     #   fastapi
     #   pydantic
     #   pydantic-settings
-tzdata==2026.6
-    # via
-    #   pandas
-    #   python-dateutil
+tzdata==2026.6 ; sys_platform == 'emscripten' or sys_platform == 'win32'
+    # via pandas
 urllib3==2.8.0
-    # via requests
+    # via
+    #   botocore
+    #   requests
 uvicorn==0.55.0
     # via
     #   cloud-cost-optimizer

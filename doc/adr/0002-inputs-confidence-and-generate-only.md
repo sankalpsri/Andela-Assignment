@@ -1,6 +1,6 @@
 # ADR 0002: Inputs, Confidence Model and Generate-Only Remediation
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [ADR 0003](0003-read-only-cloud-ingestion.md) (read-only billing sync is allowed; remediation stays generate-only)
 - **Date:** 2026-12-05
 
 ## Context

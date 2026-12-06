@@ -2,10 +2,10 @@
 
 FinOps tool. It ingests AWS and Azure billing exports (CSV/JSON), finds orphaned resources (unattached disks, idle public IPs, idle VMs, old snapshots) and **generates** the CLI commands and SDK code that decommission them. Commands are produced, never run; dry-run is the default and a snapshot is taken first.
 
-> **Status:** MVP complete (M1–M7). 428 tests, 99 % coverage; ruff, mypy (strict), bandit, pip-audit and secret scanning are clean.
+> **Status:** MVP complete (M1–M7) plus manual cloud billing sync (M8). ruff, mypy (strict), bandit, pip-audit and secret scanning are clean; coverage ≥ 95 %.
 
 ## What it does
-1. **Upload** billing exports (AWS CUR legacy and 2.0, Azure cost details CSV and usage details JSON), plus optional inventory and metrics files. The format is detected automatically.
+1. **Upload** billing exports (AWS CUR legacy and 2.0, Azure cost details CSV and usage details JSON, optionally `.gz`), plus optional inventory and metrics files. The format is detected automatically. Or **sync** billing from the clouds with one click (see below).
 2. **Analyse:** four rules (`unattached_disk`, `idle_public_ip`, `idle_vm`, `old_snapshot`) produce findings with a confidence (`high` from inventory or metrics, `suspected` from billing alone), evidence and estimated monthly savings.
 3. **Review:** approve, ignore or reopen each finding; every change is audited with who, when and why.
 4. **Remediate:** download a `.sh` or `.py` script for approved findings: snapshot first, destructive steps marked, VM deletion commented out, and **dry-run by default**.
@@ -29,6 +29,15 @@ Start the API, then the dashboard in a second terminal. Try it with the files in
 .\scripts\run_dashboard.ps1       # http://localhost:8501
 ```
 Pages: **Overview** (KPIs, savings by rule, provider and region), **Upload** (export files, run analysis), **Findings** (filter, evidence, remediation steps, audit trail, approve / ignore / reopen) and **Scripts** (download `.sh` or `.py`). Settings are in `config/dashboard.yaml` (`DASHBOARD_*`); see [doc/features/dashboard.md](doc/features/dashboard.md).
+
+## Sync from cloud (optional)
+Fetch billing exports straight from AWS (CUR / Data Export files in S3) or Azure (Cost Details API). Sync is **manual**: a **Sync now** button on the Upload page, or `POST /api/v1/sync`. There is no schedule. The button appears only when a source is configured:
+```powershell
+python -m uv sync --extra cloud                     # boto3 + azure-identity
+$env:SYNC__AWS__BUCKET = "my-billing-exports"       # AWS source; also SYNC__AWS__PREFIX
+$env:SYNC__AZURE__SCOPE = "/subscriptions/<id>"     # Azure source
+```
+Credentials come from the standard AWS and Azure chains (`AWS_PROFILE`, `az login`, environment variables or a role), never from app settings; read-only access is enough. All keys are in `.env.example` and [doc/configuration.md](doc/configuration.md); permissions are in [doc/security.md](doc/security.md). Fetched files go through the same checks as uploads, and files synced before are reported as `unchanged`.
 
 ## Sample data
 ```powershell
@@ -59,7 +68,7 @@ Tests live in `tests/unit`, `tests/integration`, `tests/api`, `tests/dashboard` 
 ## Project layout
 | Path | Contents |
 |---|---|
-| `app/` | API: `core` (pure domain), `db`, `schemas`, `api`, `config`, `bootstrap.py` |
+| `app/` | API: `core` (pure domain), `db`, `providers` (read-only cloud billing sources), `schemas`, `api`, `config`, `bootstrap.py` |
 | `dashboard/` | Streamlit app (talks to the API only) |
 | `config/` | `defaults.yaml`, `dashboard.yaml`, export formats, remediation templates, sample-data spec |
 | `scripts/` | Run and check scripts, sample generator, elapsed timer |

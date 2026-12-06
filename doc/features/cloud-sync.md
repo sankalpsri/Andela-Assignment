@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | In progress (M8): code and part of the tests done; remaining tests, docs sweep and gates pending |
+| Status | Done (M8) |
 | Owner | Claude (Lead Architect session) |
 | Last updated | 2026-12-06 |
 
@@ -66,3 +66,4 @@ See §1.10.
 |---|---|
 | 2026-12-06 | Initial cloud billing sync (M8). |
 | 2026-12-06 | Dashboard: sync calls moved from `ApiClient` into their own `SyncClient` (and `SyncApi` Protocol on `PageContext.sync`), sharing one connection pool, so `ApiClient` stays within the AGENTS §3.2 limit of 10 public methods. `.env.example` lists every `SYNC__*` key and the SDK credential variables (commented). |
+| 2026-12-06 | M8 completed. Fixes found by the new tests: the Azure report request now sends `api-version` (`SYNC__AZURE__API_VERSION` was unused); boto3 SDK retries are really off (`total_max_attempts: 1`; `max_attempts: 1` still allowed one SDK retry); an invalid `SYNC__AWS__KEY_PATTERN` now fails startup with a settings error instead of a raw regex error. Tests: gzip reader, sync service, AWS and Azure sources, wiring and settings, integration, API, dashboard page; layer rules for `app/providers`. Docs: architecture, security, README, risks (R11 resolved), ADR 0002 amended. |

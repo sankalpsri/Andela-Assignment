@@ -152,7 +152,7 @@ def build_aws_source(settings: Settings) -> BillingSource:
     config = Config(
         connect_timeout=sync.timeout.connect_s,
         read_timeout=sync.timeout.read_s,
-        retries={"max_attempts": 1, "mode": "standard"},
+        retries={"total_max_attempts": 1, "mode": "standard"},  # one attempt: tenacity retries
     )
     client = boto3.client("s3", region_name=sync.aws.region, config=config)
     return AwsCurS3Source(client, sync.aws, _source_limits(settings))

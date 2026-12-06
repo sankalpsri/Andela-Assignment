@@ -126,7 +126,8 @@ class AzureCostDetailsSource:
     def _request_report(self, window: SyncWindow) -> str:
         body = {"metric": self._settings.metric, "timePeriod": {"start": _iso(window.start), "end": _iso(window.end)}}
         url = f"{self._settings.management_url}{self._scope}{REPORT_PATH}"
-        response = self._send("report request", "POST", url, json=body)
+        params = {"api-version": self._settings.api_version}
+        response = self._send("report request", "POST", url, json=body, params=params)
         location = response.headers.get("location")
         if response.status_code != HTTP_ACCEPTED or not location:
             raise ProviderError("Azure did not accept the cost details report request")

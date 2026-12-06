@@ -81,3 +81,4 @@ See §1.7.
 |---|---|
 | 2026-12-06 | Initial dashboard (M6). |
 | 2026-12-06 | M7: dashboard logging configured (`logging.level`, `logging.format`; stderr through the `dashboard` logger); upload loop moved to `upload_files` so it is unit-tested. |
+| 2026-12-06 | M8: Upload page accepts `.gz` and has a **Sync from cloud** section, shown only when `GET /sync/sources` returns a source; **Sync now** calls `POST /sync` (not retried, `timeout.sync_read_s`). Sync calls live in `SyncClient` / `SyncApi` (`PageContext.sync`). See [cloud-sync.md](cloud-sync.md). |

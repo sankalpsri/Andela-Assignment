@@ -16,10 +16,22 @@ from tests.quality._source import (
 )
 
 FRAMEWORKS = {"fastapi", "starlette", "sqlalchemy", "streamlit", "uvicorn", "httpx2", "pydantic_settings"}
+CLOUD_SDKS = {"boto3", "botocore", "azure"}  # only app/providers (and the composition root) may use them
 
 # (folder, top-level or dotted modules it must not import, why)
 LAYER_RULES = [
-    ("app/core", FRAMEWORKS | {"app.api", "app.db", "app.schemas", "app.bootstrap", "app.config"}, "core is pure"),
+    (
+        "app/core",
+        FRAMEWORKS | CLOUD_SDKS | {"app.api", "app.db", "app.schemas", "app.bootstrap", "app.config", "app.providers"},
+        "core is pure",
+    ),
+    (
+        "app/providers",
+        {"fastapi", "starlette", "streamlit", "sqlalchemy", "app.api", "app.db", "app.schemas", "app.bootstrap"},
+        "cloud adapters implement core Protocols only (ADR 0003)",
+    ),
+    ("app/db", CLOUD_SDKS | {"app.providers"}, "persistence does not call clouds"),
+    ("app/api", CLOUD_SDKS | {"app.providers"}, "the API reaches clouds only through SyncService"),
     ("app/db", {"fastapi", "starlette", "streamlit", "app.api", "app.schemas"}, "persistence has no HTTP or UI"),
     ("app/schemas", {"sqlalchemy", "fastapi", "streamlit", "app.db", "app.api"}, "DTOs only"),
     ("app/api", {"sqlalchemy", "streamlit"}, "transport does not touch SQL"),

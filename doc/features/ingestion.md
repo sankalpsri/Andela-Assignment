@@ -7,7 +7,7 @@
 | Last updated | 2026-12-05 |
 
 ## 1. Pre-Implementation Assessment (AGENTS.md §2)
-1. **Problem & scope:** accept uploaded billing, inventory and metrics files (CSV/JSON) for AWS and Azure, detect their format, normalize them into the FOCUS-inspired tables, and report accepted, skipped and rejected rows. **Out of scope:** gzip/Parquet (R11), CUR files without resource IDs (rows are skipped), and API-key auth (M4).
+1. **Problem & scope:** accept uploaded billing, inventory and metrics files (CSV/JSON) for AWS and Azure, detect their format, normalize them into the FOCUS-inspired tables, and report accepted, skipped and rejected rows. **Out of scope:** Parquet (R11; gzip was added in M8), CUR files without resource IDs (rows are skipped), and API-key auth (M4).
 2. **Acceptance criteria:**
    - All 7 data files in `sample_data/` ingest through `POST /api/v1/uploads` and are auto-detected.
    - Row counts match the generator. AWS Tax lines are skipped.
@@ -90,6 +90,7 @@ See [api.md](../api.md).
 |---|---|
 | 2026-12-05 | Initial ingestion (M2). |
 | 2026-12-06 | Tests added; docs aligned (date parsing note, 7 data files). |
+| 2026-12-06 | M8: `GzipReader` accepts `.csv.gz` / `.json.gz` (uploads and cloud sync), capped at `INGESTION__MAX_UPLOAD_MB` after decompression (413), corrupt gzip → 422. |
 
 ## 6. Tests
 - `tests/unit/test_ingestion_fields.py`, `test_ingestion_readers.py`, `test_normalizers.py`: paths, parsing, readers, detection, skip and reject rules, config errors.

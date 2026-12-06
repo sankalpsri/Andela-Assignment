@@ -20,7 +20,7 @@ def secured(settings: Settings) -> Iterator[tuple[TestClient, Settings]]:
         yield client, secured_settings
 
 
-@pytest.mark.parametrize("path", ["/uploads", "/findings", "/summary"])
+@pytest.mark.parametrize("path", ["/uploads", "/findings", "/summary", "/sync/sources"])
 def test_key_is_required(secured: tuple[TestClient, Settings], path: str) -> None:
     client, settings = secured
     url = settings.api_v1_prefix + path

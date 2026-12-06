@@ -299,3 +299,12 @@ Add all the required environment key to .env.example file and commit
 ```
 
 **Outcome:** `.env.example` now lists every `SYNC__*` setting and `DASHBOARD_TIMEOUT__SYNC_READ_S` (commented, with defaults) plus the AWS/Azure SDK credential variables as commented placeholders. The docs test allows those SDK variables. Documented the sync keys in `configuration.md` and the sync routes in `api.md`, and indexed `cloud-sync.md` (status: in progress). Dashboard sync calls moved to a separate `SyncClient`, because `ApiClient` exceeded the AGENTS limit of 10 public methods. Allowlisted a deliberate fake key in the secret-scanner test. All gates green (477 tests, 95.09% coverage). Committed M8 as a work in progress.
+
+## Turn 21 — Elapsed: 10h 10m
+- Timestamp (UTC): 2026-12-06T05:05:06Z (logged at commit time)
+
+```
+Yes, finish M8
+```
+
+**Outcome:** M8 completed. New tests: Azure source (MockTransport), sync wiring and settings, integration (gzipped samples through fake sources → 13 findings; re-sync unchanged), sync API, dashboard Sync section (hidden/visible/click) and presenters. Added layer rules for `app/providers` and banned cloud SDKs in core/db/api. Bugs found and fixed: Azure `api-version` was never sent; boto3 still retried once (`max_attempts: 1` → `total_max_attempts: 1`); an invalid `SYNC__AWS__KEY_PATTERN` crashed with a raw regex error. Docs: architecture, security (read-only IAM, SSRF, credentials), README "Sync from cloud", risks R11 resolved, ADR 0002 amended, feature/CHANGELOG entries. Requirements re-exported. All gates green: 522 tests, 99.25% coverage.

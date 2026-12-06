@@ -62,6 +62,8 @@ def test_dashboard_choices_match_the_api_enums(client: TestClient) -> None:
     assert _enum(openapi, "ScriptFormat") == set(presenters.SCRIPT_FORMATS)
 
 
+# TestClient ignores per-request timeouts (and warns); the real httpx2 client honours them.
+@pytest.mark.filterwarnings("ignore:You should not use the 'timeout' argument")
 def test_sync_contract_without_configured_sources(client: TestClient, settings: Settings) -> None:
     sync = SyncClient(client, settings.api_v1_prefix, NO_RETRY, httpx2.Timeout(5))
     assert sync.sync_sources() == {"sources": []}  # no SYNC__* setting → the dashboard hides the button

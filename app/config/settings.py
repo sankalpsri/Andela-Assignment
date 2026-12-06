@@ -136,7 +136,10 @@ class AwsSyncSettings(_Group):
     @field_validator("key_pattern")
     @classmethod
     def _is_regex(cls, value: str) -> str:
-        re.compile(value)
+        try:
+            re.compile(value)
+        except re.error as exc:  # translate: settings errors must be ValueError to fail fast with a clear message
+            raise ValueError(f"sync.aws.key_pattern is not a valid regex: {exc}") from exc
         return value
 
     @property

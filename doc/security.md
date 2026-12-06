@@ -1,7 +1,7 @@
 # Security
 
 - Secrets come only from env or `.env` (git-ignored) and are typed as `SecretStr`. They are never logged.
-- Remediation is **generate-only** (ADR 0002): the app never calls a cloud. Exported scripts are **dry-run by default** (`REMEDIATION__DRY_RUN_DEFAULT`), contain **approved** findings only, and approvals are audited.
+- Remediation is **generate-only** (ADR 0002): the app never changes anything in a cloud. Its only cloud calls are the optional, read-only billing sync (ADR 0003). Exported scripts are **dry-run by default** (`REMEDIATION__DRY_RUN_DEFAULT`), contain **approved** findings only, and approvals are audited.
 - Parameterised SQL only (ORM). `yaml.safe_load` only.
 - Scans: `bandit`, `pip-audit` and `detect-secrets`, all run by `scripts/check.ps1` (and the optional pre-commit hooks). Secret findings are checked against `.secrets.baseline`, whose entries are reviewed placeholders (`user:pass` URL examples, header names, test keys); a test keeps every entry marked as reviewed.
 - `tests/quality` fails the build on `eval`, `exec`, `pickle`, `yaml.load`, `print`, bare or silent `except`, and `os.environ` reads outside the settings modules.
@@ -26,8 +26,17 @@
 - Templates use `string.Template` (no expressions) and come only from the committed `config/remediation_templates.yaml`.
 - Destructive steps are marked `[DESTRUCTIVE]`; snapshots/AMIs come first; VM terminate/delete is commented out and emitted only for `high` findings (R4b).
 
+## Cloud billing sync (ADR 0003)
+- **Off by default.** A source exists only when `SYNC__AWS__BUCKET` or `SYNC__AZURE__SCOPE` is set; otherwise the app makes no cloud call and needs no cloud credentials.
+- **Manual only.** A sync runs when someone clicks **Sync now** (or calls `POST /api/v1/sync` with the API key). There is no schedule.
+- **Credentials are not app settings.** boto3 uses the standard AWS chain (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`, or an IAM role); azure-identity uses `DefaultAzureCredential` (`AZURE_TENANT_ID` / `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET`, `az login`, or a managed identity). The app never stores, logs or returns them; auth failures return a generic hint.
+- **Read-only.** AWS: `s3:ListBucket` (limited to the export prefix) and `s3:GetObject` on the export bucket. Azure: the **Cost Management Reader** role on the scope. Nothing else is needed.
+- **SSRF guard.** The Azure status URL must be https on the management host, and report download URLs must be https on a host ending in `SYNC__AZURE__ALLOWED_BLOB_HOST_SUFFIX`; any other URL is refused. Download (SAS) URLs carry their own token, get no `Authorization` header and are never logged.
+- **Bounded.** Every call has connect and read timeouts; only transient errors (timeouts, throttling, 429, 5xx) are retried, with backoff. Downloads stop past `INGESTION__MAX_UPLOAD_MB`, and gzip files are rejected if they expand past it (gzip-bomb guard). At most `SYNC__AWS__MAX_FILES` S3 files are fetched per sync.
+- **Untrusted content.** Fetched files go through the same validation as uploads.
+
 ## Minimum cloud permissions
-The app needs **no** cloud credentials: it reads uploaded files only. The person running an exported script needs:
+Without sync, the app needs **no** cloud credentials: it reads uploaded files only. With sync, see the read-only permissions above. The person running an exported script needs:
 
 | Provider | Analysis (to produce the uploads) | Running the generated steps |
 |---|---|---|
