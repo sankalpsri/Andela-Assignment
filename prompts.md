@@ -308,3 +308,16 @@ Yes, finish M8
 ```
 
 **Outcome:** M8 completed. New tests: Azure source (MockTransport), sync wiring and settings, integration (gzipped samples through fake sources → 13 findings; re-sync unchanged), sync API, dashboard Sync section (hidden/visible/click) and presenters. Added layer rules for `app/providers` and banned cloud SDKs in core/db/api. Bugs found and fixed: Azure `api-version` was never sent; boto3 still retried once (`max_attempts: 1` → `total_max_attempts: 1`); an invalid `SYNC__AWS__KEY_PATTERN` crashed with a raw regex error. Docs: architecture, security (read-only IAM, SSRF, credentials), README "Sync from cloud", risks R11 resolved, ADR 0002 amended, feature/CHANGELOG entries. Requirements re-exported. All gates green: 522 tests, 99.25% coverage.
+
+## Turn 22 — Elapsed: 10h 12m
+- Timestamp (UTC): 2026-12-06T05:07:06Z
+
+```
+Push the codebase to the following repo: git@github.com:sankalpsri/Andela-Assignment.git
+Run the following commands:
+
+git remote add origin git@github.com:sankalpsri/Andela-Assignment.git
+git push -u origin main
+```
+
+**Outcome:** Logged this prompt, committed it, added `origin` and pushed `main`.
