@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -15,6 +16,8 @@ SCRIPT_FORMATS = ("sh", "py")
 SYNC_STATUSES = ("ingested", "unchanged", "failed")
 BREAKDOWN_DIMENSIONS = ("rule", "provider", "region")
 ANY = "(any)"  # filter choice meaning "no filter"
+ACTION_PAST = {"approve": "Approved", "ignore": "Ignored", "reopen": "Reopened"}  # one per API action
+ELLIPSIS = "…"
 
 type Row = dict[str, Any]  # reason: one table row of mixed display values
 
@@ -57,57 +60,115 @@ def currency_kpis(block: Mapping[str, Any]) -> list[Kpi]:
     ]
 
 
+def humanize(value: str) -> str:
+    """`idle_vm` → `Idle vm` (fallback when no display name is configured)."""
+    return value.replace("_", " ").strip().capitalize()
+
+
+def label(value: str | None, names: Mapping[str, str]) -> str:
+    """Configured display name, else the humanized value; missing → `(none)`."""
+    if not value:
+        return "(none)"
+    return names.get(value) or humanize(value)
+
+
+def _parse(value: object) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _day(moment: datetime) -> str:
+    return f"{moment.day} {moment:%b %Y}"  # portable "3 Aug 2026" (no platform-specific `%-d`)
+
+
+def display_date(value: object) -> str:
+    """ISO date or timestamp → `3 Aug 2026`; unreadable values are shown as given (`?` when empty)."""
+    moment = _parse(value)
+    return _day(moment) if moment else str(value or "?")
+
+
+def display_time(value: object) -> str:
+    """ISO timestamp → `6 Dec 2026, 09:30 UTC`."""
+    moment = _parse(value)
+    return f"{_day(moment)}, {moment:%H:%M} UTC" if moment else str(value or "?")
+
+
 def period_caption(block: Mapping[str, Any]) -> str:
-    """`Billing period 2026-10-01 → 2026-11-30`."""
-    return f"Billing period {block.get('period_start') or '?'} → {block.get('period_end') or '?'}"
+    """`Billing period 1 Oct 2026 – 30 Nov 2026`."""
+    return f"Billing period {display_date(block.get('period_start'))} – {display_date(block.get('period_end'))}"
 
 
-def breakdown_chart(block: Mapping[str, Any], dimension: str) -> dict[str, list[Any]]:
-    """Column data (`key`, `monthly_savings`, `findings`) for one breakdown, largest first."""
+def breakdown_chart(
+    block: Mapping[str, Any], dimension: str, names: Mapping[str, str] | None = None
+) -> dict[str, list[Any]]:
+    """Column data (`key`, `Monthly savings`, `findings`) for one breakdown, largest first.
+
+    Keys are shown with their display names when `names` is given (rules, providers), else as is (regions).
+    """
     groups = sorted(
         block.get("breakdowns", {}).get(dimension, []),
         key=lambda group: to_decimal(group["monthly_savings"]),
         reverse=True,
     )
     return {
-        dimension: [group["key"] or "(none)" for group in groups],
-        "monthly_savings": [float(to_decimal(group["monthly_savings"])) for group in groups],
+        dimension: [label(group["key"], names) if names is not None else group["key"] or "(none)" for group in groups],
+        "Monthly savings": [float(to_decimal(group["monthly_savings"])) for group in groups],
         "findings": [group["findings"] for group in groups],
     }
 
 
-def finding_rows(items: Sequence[Mapping[str, Any]]) -> list[Row]:
-    """Table rows for a page of findings."""
+def short_resource(resource_id: str, max_len: int) -> str:
+    """Last path segment of long IDs (ARNs, Azure IDs), capped at `max_len` with an ellipsis."""
+    if len(resource_id) <= max_len:
+        return resource_id
+    tail = ELLIPSIS + resource_id.rsplit("/", 1)[-1]
+    return tail if len(tail) <= max_len else ELLIPSIS + resource_id[-(max_len - 1) :]
+
+
+@dataclass(frozen=True, slots=True)
+class FindingLabels:
+    """Display names used by the findings table and titles."""
+
+    rules: Mapping[str, str]
+    providers: Mapping[str, str]
+    resource_types: Mapping[str, str]
+    resource_id_len: int
+
+
+def finding_rows(items: Sequence[Mapping[str, Any]], names: FindingLabels) -> list[Row]:
+    """Table rows, decision columns first. Status and confidence are one-item lists (shown as badges)."""
     return [
         {
-            "id": item["id"],
-            "rule": item["rule_id"],
-            "provider": item["provider"],
-            "type": item["resource_type"],
-            "resource": item["resource_id"],
-            "region": item.get("region") or "",
-            "savings / month": money(item["est_monthly_savings"], item.get("currency")),
-            "confidence": item["confidence"],
-            "status": item["status"],
+            "Savings / month": money(item["est_monthly_savings"], item.get("currency")),
+            "Status": [item["status"]],
+            "Confidence": [item["confidence"]],
+            "Rule": label(item["rule_id"], names.rules),
+            "Resource": short_resource(item["resource_id"], names.resource_id_len),
+            "Region": item.get("region") or "",
+            "Provider": label(item["provider"], names.providers),
+            "#": item["id"],
         }
         for item in items
     ]
 
 
-def finding_label(item: Mapping[str, Any]) -> str:
-    """Short label for picking a finding: `#7 idle_vm · i-0abc (open)`."""
-    return f"#{item['id']} {item['rule_id']} · {item['resource_id']} ({item['status']})"
+def finding_title(item: Mapping[str, Any], names: FindingLabels) -> str:
+    """`#7 Idle VM · i-0abc` (short resource)."""
+    resource = short_resource(item["resource_id"], names.resource_id_len)
+    return f"#{item['id']} {label(item['rule_id'], names.rules)} · {resource}"
 
 
 def audit_rows(events: Sequence[Mapping[str, Any]]) -> list[Row]:
     """Audit trail rows, as returned (oldest first)."""
     return [
         {
-            "at": event["at"],
-            "actor": event["actor"],
-            "action": event["action"],
-            "change": f"{event['from_status']} → {event['to_status']}",
-            "note": event.get("note") or "",
+            "When": display_time(event["at"]),
+            "Who": event["actor"],
+            "Action": humanize(event["action"]),
+            "Change": f"{humanize(event['from_status'])} → {humanize(event['to_status'])}",
+            "Note": event.get("note") or "",
         }
         for event in events
     ]
@@ -116,6 +177,48 @@ def audit_rows(events: Sequence[Mapping[str, Any]]) -> list[Row]:
 def page_count(total: int, page_size: int) -> int:
     """Number of pages for `total` items (at least 1)."""
     return max(1, -(-total // page_size))
+
+
+def page_range(total: int, offset: int, shown: int) -> str:
+    """`1–25 of 40 findings` (`0 findings` when empty)."""
+    if not total or not shown:
+        return f"{total} findings"
+    return f"{offset + 1}–{offset + shown} of {total} findings"
+
+
+def filter_chips(filters: Mapping[str, str | float], names: FindingLabels) -> list[str]:
+    """`Provider: AWS`, `Rule: Idle VM`, … for the active filters, in widget order."""
+    display: dict[str, tuple[str, Mapping[str, str]]] = {
+        "provider": ("Provider", names.providers),
+        "rule_id": ("Rule", names.rules),
+        "status": ("Status", {}),
+        "confidence": ("Confidence", {}),
+    }
+    chips = [f"{title}: {label(str(filters[key]), table)}" for key, (title, table) in display.items() if key in filters]
+    return [*chips, f"Min savings: {filters['min_savings']:g}/month"] if "min_savings" in filters else chips
+
+
+def bulk_actions(items: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Actions allowed for at least one of the items, in the API's action order."""
+    allowed = {action for item in items for action in item.get("allowed_actions", [])}
+    return [action for action in ACTIONS if action in allowed]
+
+
+def bulk_summary(action: str, done: int, skipped: int, failed: int) -> str:
+    """One line such as `Approved 3 findings. Skipped 1 (not allowed from its status).`."""
+    parts = [f"{ACTION_PAST[action]} {done} finding{'s' * (done != 1)}."]
+    if skipped:
+        parts.append(f"Skipped {skipped} (not allowed from {'their' if skipped > 1 else 'its'} status).")
+    if failed:
+        parts.append(f"{failed} failed.")
+    return " ".join(parts)
+
+
+def step_marks(step: Mapping[str, Any]) -> str:
+    """Markdown badges for a remediation step: destructive (red), commented out (gray)."""
+    marks = [":red-badge[Destructive]"] * bool(step["is_destructive"])
+    marks += [":gray-badge[Commented out in scripts]"] * bool(step["is_commented"])
+    return " ".join(marks)
 
 
 def finding_filters(choices: Mapping[str, str], min_savings: float) -> dict[str, str | float]:

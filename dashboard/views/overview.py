@@ -29,7 +29,10 @@ def render(ctx: PageContext) -> None:
         st.subheader(f"Spend and savings ({block['currency']})")
         st.caption(presenters.period_caption(block))
         _tiles(presenters.currency_kpis(block))
+        names = {"rule": ctx.settings.labels.rules, "provider": ctx.settings.labels.providers}
         for column, dimension in zip(st.columns(3), presenters.BREAKDOWN_DIMENSIONS, strict=True):
-            chart = presenters.breakdown_chart(block, dimension)
+            chart = presenters.breakdown_chart(block, dimension, names.get(dimension))
             column.markdown(f"**Savings by {dimension}**")
-            column.bar_chart(chart, x=dimension, y="monthly_savings")
+            column.bar_chart(
+                chart, x=dimension, y="Monthly savings", x_label=dimension.capitalize(), y_label="Monthly savings"
+            )

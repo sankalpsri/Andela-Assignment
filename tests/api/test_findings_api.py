@@ -28,11 +28,15 @@ def test_detail_and_actions(analyzed_client: TestClient, settings: Settings) -> 
     finding_id = _ids(analyzed_client, prefix, rule_id="idle_vm")[0]
     detail = analyzed_client.get(f"{prefix}/findings/{finding_id}").json()
     assert detail["finding"]["status"] == "open" and detail["audit"] == [] and detail["finding"]["evidence"]
+    assert detail["finding"]["allowed_actions"] == ["approve", "ignore"]
+    listed = analyzed_client.get(f"{prefix}/findings", params={"rule_id": "idle_vm"}).json()["items"]
+    assert all(item["allowed_actions"] == ["approve", "ignore"] for item in listed)
 
     approved = analyzed_client.post(f"{prefix}/findings/{finding_id}/approve", headers=ACTOR, json={"note": "ok"})
     assert approved.status_code == 200
     body = approved.json()
     assert body["finding"]["status"] == "approved"
+    assert body["finding"]["allowed_actions"] == ["reopen"]
     (event,) = body["audit"]
     assert (event["action"], event["from_status"], event["to_status"]) == ("approve", "open", "approved")
     assert (event["actor"], event["note"]) == ("alice@example.com", "ok")

@@ -69,7 +69,12 @@ def main() -> None:
     st.set_page_config(page_title=settings.title, layout="wide")
     st.sidebar.title(settings.title)
     page = st.sidebar.radio("Page", list(PAGES))
-    actor = st.sidebar.text_input("Acting as", value=settings.actor, help="Recorded in the audit trail.")
+    actor = st.sidebar.text_input(
+        "Acting as",
+        value=settings.actor or "",
+        placeholder="Your name or email",
+        help="Recorded in the audit trail with every approve, ignore or reopen.",
+    )
     st.title(page)
     with error_boundary():
-        PAGES[page](PageContext(current_api(), current_sync(), settings, actor.strip() or settings.actor))
+        PAGES[page](PageContext(current_api(), current_sync(), settings, actor.strip()))

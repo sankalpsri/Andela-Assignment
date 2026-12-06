@@ -42,6 +42,24 @@ class RetrySettings(_Group):
     backoff_max_s: float = Field(gt=0)
 
 
+class LabelSettings(_Group):
+    """Display names for API values (rule IDs, providers, resource types)."""
+
+    rules: dict[str, str]
+    providers: dict[str, str]
+    resource_types: dict[str, str]
+
+
+ThemeColor = Literal["red", "orange", "yellow", "green", "blue", "violet", "gray"]
+
+
+class BadgeColorSettings(_Group):
+    """Badge colors of finding statuses and confidences."""
+
+    status: dict[str, ThemeColor]
+    confidence: dict[str, ThemeColor]
+
+
 class DashboardLoggingSettings(_Group):
     """Dashboard log level and renderer."""
 
@@ -67,8 +85,12 @@ class DashboardSettings(BaseSettings):
     api_key: SecretStr | None
     api_key_header: str
     actor_header: str
-    actor: str = Field(pattern=r"^[A-Za-z0-9._@ -]{1,128}$")
+    actor: str | None = Field(pattern=r"^[A-Za-z0-9._@ -]{1,128}$")
     page_size: int = Field(gt=0, le=200)
+    max_upload_mb: int = Field(gt=0, le=10_000)
+    resource_id_display_len: int = Field(ge=8, le=1024)
+    labels: LabelSettings
+    badge_colors: BadgeColorSettings
     logging: DashboardLoggingSettings
     timeout: TimeoutSettings
     retry: RetrySettings

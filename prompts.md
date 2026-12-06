@@ -321,3 +321,39 @@ git push -u origin main
 ```
 
 **Outcome:** Logged this prompt, committed it, added `origin` and pushed `main`.
+
+## Turn 23 — Elapsed: 10h 19m
+- Timestamp (UTC): 2026-12-06T05:13:54Z
+
+```
+Run the following project
+```
+
+**Outcome:** Added `.claude/launch.json` (api on :8000, dashboard on :8501 headless) and started both in the Browser pane. Uploaded the five sample files and ran the analysis: 13 findings, 0 failures. Overview shows 13 open findings and 209.44 USD potential monthly savings. No sync sources configured, so the Sync button is hidden as designed. API log has no errors; the dashboard log has one Windows asyncio ConnectionResetError (10054) from the browser reconnecting, which is harmless.
+
+## Turn 24 — Elapsed: 10h 32m
+- Timestamp (UTC): 2026-12-06T05:27:03Z
+
+```
+Now act as a senior designer, go through the dashboard, analyze the UI UX and suggest the changes you'd make to make the dashboard more user friendly
+```
+
+**Outcome:** Walked through Overview, Upload, Findings and Scripts in the running app (1440×900). Wrote a prioritised UX review with suggested changes. No code changed.
+
+## Turn 25 — Elapsed: 10h 44m
+- Timestamp (UTC): 2026-12-06T05:38:39Z
+
+```
+Do 1–11
+```
+
+**Outcome:** Implemented UX review items 1–11. The upload limit comes from `DASHBOARD_MAX_UPLOAD_MB` (50, matching the API). Each finding offers only its allowed actions (new API field `allowed_actions`), with Approve as the primary button. Review buttons are disabled until "Acting as" is filled in (`DASHBOARD_ACTOR` now defaults to empty). Rules, providers, dates and the audit trail use readable labels, and R-codes are gone from step titles. The table starts with Savings, Status, Confidence (badges), with shortened resource IDs. Clicking a row opens it; selecting several shows bulk approve/ignore/reopen. Filters are a rule dropdown with chips and Clear filters; paging is Previous/Next. The detail opens with a summary card, and remediation steps and the audit trail are in collapsed sections. Deviations D-UX-1..4 are recorded in `doc/features/dashboard.md`. All gates green: 546 tests, 99.18% coverage. Checked in the running app. Not committed.
+
+## Turn 26 — Elapsed: 11h 22m
+- Timestamp (UTC): 2026-12-06T06:16:25Z
+
+```
+Commit the working tree changes with a sensible message.
+```
+
+**Outcome:** Committed the dashboard UX revision (items 1–11) and the turn 24–26 log entries. `.claude/launch.json` was left out on purpose (local run helper).

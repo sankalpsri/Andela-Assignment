@@ -6,8 +6,32 @@ api_prefix: /api/v1
 api_key: null                    # DASHBOARD_API_KEY; must match the API's SECURITY__API_KEY when that is set
 api_key_header: X-API-Key
 actor_header: X-Actor
-actor: dashboard-user            # default "acting as" name recorded in the audit trail (editable in the sidebar)
+actor: null                      # pre-fills "Acting as"; null = each reviewer types their name (recorded in the audit trail)
 page_size: 25
+max_upload_mb: 50                # per file; keep equal to the API's INGESTION__MAX_UPLOAD_MB
+resource_id_display_len: 32      # longer resource IDs are shortened in the findings table (full ID in the details)
+labels:                          # display names; unknown values are shown humanized (idle_vm -> Idle vm)
+  rules:
+    unattached_disk: Unattached disk
+    idle_public_ip: Idle public IP
+    idle_vm: Idle VM
+    old_snapshot: Old snapshot
+  providers:
+    aws: AWS
+    azure: Azure
+  resource_types:
+    disk: Disk
+    vm: VM
+    public_ip: Public IP
+    snapshot: Snapshot
+badge_colors:                    # Streamlit theme colors: red, orange, yellow, green, blue, violet, gray
+  status:
+    open: orange                 # needs a decision
+    approved: green
+    ignored: gray
+  confidence:
+    high: blue
+    suspected: violet
 logging:
   level: INFO
   format: console                # console | json

@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from pydantic import Field
 
-from app.core.enums import Confidence, FindingStatus, Provider
+from app.core.enums import Confidence, FindingAction, FindingStatus, Provider
 from app.core.field_limits import CURRENCY_LEN, NOTE_LEN, RESOURCE_ID_LEN, SHORT_LEN
 from app.schemas.audit_event import AuditEventRead
 from app.schemas.base import CreateModel, ReadModel
@@ -42,6 +42,9 @@ class FindingRead(ReadModel):
     status: FindingStatus
     created_at: datetime
     updated_at: datetime
+    allowed_actions: list[FindingAction] = Field(
+        default_factory=list, description="Actions allowed from the current status (`findings.transitions`)"
+    )
 
 
 class FindingDetailRead(ReadModel):

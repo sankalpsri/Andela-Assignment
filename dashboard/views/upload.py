@@ -41,7 +41,10 @@ def upload_files(api: DashboardApi, files: Sequence[NamedFile], kind: str, provi
 def _upload_form(ctx: PageContext) -> None:
     with st.form("upload", clear_on_submit=True):
         files = st.file_uploader(
-            "Export files (CSV or JSON, optionally .gz)", type=["csv", "json", "gz"], accept_multiple_files=True
+            f"Export files (CSV or JSON, optionally .gz; up to {ctx.settings.max_upload_mb} MB each)",
+            type=["csv", "json", "gz"],
+            accept_multiple_files=True,
+            max_upload_size=ctx.settings.max_upload_mb,  # same limit as the API, so files fail here, not after upload
         )
         kind = st.selectbox("Kind", presenters.UPLOAD_KINDS)
         provider = st.selectbox("Provider", (AUTO_DETECT, *presenters.PROVIDERS))

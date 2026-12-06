@@ -51,7 +51,7 @@ ApiClient (httpx2.Client: base URL, timeouts, X-API-Key, X-Request-ID; tenacity 
 ```
 - **Retry policy is per call**, not global: GETs and `run_analysis` retry; `upload` and `act` don't (a retried upload would hit the duplicate guard, a retried approve would hit 409).
 - **Correlation:** each call sends a fresh `X-Request-ID`, which the API echoes into its logs.
-- **Status changes** call the API and rerun the page, so the detail and audit trail show the new state. The dashboard doesn't know the transition map: it offers all three actions and shows the API's 409 as a warning, so the API stays the only source of truth.
+- **Status changes** call the API and rerun the page. The dashboard doesn't know the transition map: it offers only the actions in each finding's `allowed_actions` (computed by the API from `findings.transitions`), so the API stays the only source of truth. A 409 (e.g. someone else changed it first) is still shown as a warning.
 - **Enum values** (providers, kinds, statuses, confidences, actions, script formats) are constants in `presenters.py`, because the dashboard may not import `app`. A contract test compares them with the API's OpenAPI enums.
 
 ### Decisions and deviations
@@ -60,6 +60,31 @@ ApiClient (httpx2.Client: base URL, timeouts, X-API-Key, X-Request-ID; tenacity 
 | D-M6-1 | Pages live in `dashboard/views/`, not `dashboard/pages/` as the assessment first said. | Streamlit treats a `pages/` folder next to the entry script as its own multipage app and would add duplicate navigation. |
 | D-M6-2 | The run script sets `PYTHONPATH` to the project root. | `streamlit run` puts only the script's folder on the path, and the project is not installed as a package (`[tool.uv] package = false`). |
 | D-M6-3 | Retry jitter equals `retry.backoff_base_s`. | tenacity's default jitter is 1 s, which would ignore small configured backoffs. No extra config key. |
+
+## 2a. UX revision (review items 1–11, 2026-12-06)
+Changes from the UX review of the running dashboard (see `prompts.md`, turns 24–25).
+
+**Assessment (AGENTS §2)**
+1. **Problem & scope:** the app worked but was hard to use: an upload limit that didn't match the API, actions offered that always fail, a shared default reviewer name in the audit trail, internal labels, a table with the deciding columns off-screen, a separate picker for the selected finding, no bulk actions, and a page-number box. **Out of scope:** review items 12–23 (Overview redesign, auto-detected uploads, Scripts page, navigation, chrome).
+2. **Acceptance criteria:** the upload widget refuses files over `max_upload_mb`; only allowed actions are shown, with Approve as the primary button; review buttons are disabled until "Acting as" is filled in; rules, providers, dates and audit entries use readable labels and step titles have no R-codes; the table starts with Savings, Status, Confidence (status and confidence as coloured badges); clicking a row opens it, selecting several shows bulk actions; filters are dropdowns with chips and "Clear filters"; paging is Previous/Next with "1–25 of N"; the detail opens with a summary card and keeps the remediation steps and audit trail in collapsed sections.
+3. **Architecture fit:** dashboard only (`views/findings.py`, `views/upload.py`, `views/overview.py`, `shell.py`, `presenters.py`, `config.py`), plus one additive API field. No ADR.
+4. **Interfaces:** `FindingRead.allowed_actions: list[FindingAction]` (new, additive, backward compatible) on list, detail and action responses. `FindingService.allowed_actions(status)`.
+5. **Configuration:** `max_upload_mb`, `resource_id_display_len`, `labels.{rules,providers,resource_types}`, `badge_colors.{status,confidence}`; `actor` now defaults to `null`.
+6. **Data:** none.
+7. **Failure modes:** a bulk action that fails for one finding is counted and logged, and the rest continue; a finding not allowing the action is skipped and counted. If an action empties the current page, the page steps back.
+8. **Security & privacy:** the reviewer name is still sent only as `X-Actor` and never logged. Bulk actions go through the same API checks as single ones.
+9. **Performance:** bulk actions make one API call per selected finding (at most one page, `page_size`).
+10. **Test plan:** presenter unit tests (labels, dates, short IDs, rows, chips, bulk summary, step badges); AppTest page tests with selection injected through session state (AppTest cannot click dataframe rows); API test for `allowed_actions`.
+11. **Risks & alternatives:** a dialog (`st.dialog`) for the details was rejected because it reopens on every rerun while a row stays selected; the details open below the table instead. Per-cell hover tooltips with the full resource ID are not available in `st.dataframe`, so the full ID is shown in the details.
+12. **Docs impact:** this section, `configuration.md`, `api.md`, `CHANGELOG.md`.
+
+**Deviations from the review text**
+| # | Decision | Why |
+|---|---|---|
+| D-UX-1 | Details open below the table, not in a side panel. | Streamlit has no side panel; a dialog reopens on every rerun (see above). |
+| D-UX-2 | Open findings are orange, not grey. | Grey made "open" and "ignored" look the same; orange marks what still needs a decision. Colors are configuration. |
+| D-UX-3 | The full resource ID is in the details, not a hover tooltip. | `st.dataframe` has no per-cell tooltips. |
+| D-UX-4 | Copy buttons were not added. | `st.code` already shows a copy button on hover. |
 
 ## 3. Running it
 ```powershell
@@ -82,3 +107,4 @@ See §1.7.
 | 2026-12-06 | Initial dashboard (M6). |
 | 2026-12-06 | M7: dashboard logging configured (`logging.level`, `logging.format`; stderr through the `dashboard` logger); upload loop moved to `upload_files` so it is unit-tested. |
 | 2026-12-06 | M8: Upload page accepts `.gz` and has a **Sync from cloud** section, shown only when `GET /sync/sources` returns a source; **Sync now** calls `POST /sync` (not retried, `timeout.sync_read_s`). Sync calls live in `SyncClient` / `SyncApi` (`PageContext.sync`). See [cloud-sync.md](cloud-sync.md). |
+| 2026-12-06 | UX revision (§2a): upload limit matches the API; allowed actions only (Approve primary); reviewer name required; readable labels and dates; decision columns first with status/confidence badges; click-to-select rows with bulk approve/ignore/reopen; rule dropdown, filter chips, Clear filters; Previous/Next paging; summary card with collapsed remediation and audit sections. |

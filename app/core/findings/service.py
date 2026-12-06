@@ -52,6 +52,10 @@ class FindingService:
         with self._uow() as repositories:
             return _require(repositories.findings.get(finding_id), finding_id)
 
+    def allowed_actions(self, status: FindingStatus) -> list[FindingAction]:
+        """Actions the transition map allows from `status`, in configuration order (no I/O)."""
+        return [action for action, transition in self._transitions.items() if status in transition.from_statuses]
+
     def apply(self, finding_id: int, action: FindingAction, actor: str, note: str | None) -> FindingDetail:
         """Change the finding's status and append an audit entry, atomically.
 

@@ -18,7 +18,16 @@ FINDING: Json = {
     "status": "open",
     "created_at": "2026-12-01T00:00:00Z",
     "updated_at": "2026-12-01T00:00:00Z",
+    "allowed_actions": ["approve", "ignore"],
 }
+APPROVED: Json = {**FINDING, "id": 8, "status": "approved", "allowed_actions": ["reopen"]}
+
+
+def findings(count: int) -> list[Json]:
+    """`count` open findings with ids 1..count."""
+    return [{**FINDING, "id": number, "resource_id": f"i-{number:04d}"} for number in range(1, count + 1)]
+
+
 SUMMARY: Json = {
     "findings_by_status": {"open": 10, "approved": 2, "ignored": 1},
     "currencies": [
@@ -97,7 +106,8 @@ class FakeApi:
 
     def list_findings(self, filters: Params, limit: int, offset: int) -> Json:
         self._record("list_findings", dict(filters), limit, offset)
-        return {"items": self.findings, "total": len(self.findings), "limit": limit, "offset": offset}
+        page = self.findings[offset : offset + limit]
+        return {"items": page, "total": len(self.findings), "limit": limit, "offset": offset}
 
     def get_finding(self, finding_id: int) -> Json:
         self._record("get_finding", finding_id)

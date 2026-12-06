@@ -41,7 +41,7 @@ generators:
       - title: Create an AMI backup of the instance
         cli: 'aws ec2 create-image --region ${region} --instance-id ${instance_id} --name ${backup_name}'
         sdk: 'ec2(${region}).create_image(InstanceId=${instance_id}, Name=${backup_name})'
-      - title: Terminate the instance once the AMI is available (R4b)
+      - title: Terminate the instance once the AMI is available   # R4b: high confidence only, commented out
         destructive: true
         commented: true
         min_confidence: high
@@ -85,7 +85,7 @@ generators:
       - title: Deallocate the VM (reversible; compute billing stops)
         cli: 'az vm deallocate --ids ${resource_id}'
         sdk: 'compute(${subscription}).virtual_machines.begin_deallocate(${resource_group}, ${name}).result()'
-      - title: Delete the VM; its disks are kept and can be reviewed separately (R4b)
+      - title: Delete the VM; its disks are kept and can be reviewed separately   # R4b: high confidence only, commented out
         destructive: true
         commented: true
         min_confidence: high

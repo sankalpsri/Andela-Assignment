@@ -124,8 +124,15 @@ The dashboard has its own settings, because it is a separate process that only t
 | `DASHBOARD_API_KEY` | SecretStr or null | `null` | Sent as the API key header; must match `SECURITY__API_KEY` when the API requires one. Never logged or shown |
 | `DASHBOARD_API_KEY_HEADER` | str | `X-API-Key` | Must match `SECURITY__API_KEY_HEADER` |
 | `DASHBOARD_ACTOR_HEADER` | str | `X-Actor` | Must match `HTTP__ACTOR_HEADER` |
-| `DASHBOARD_ACTOR` | str (`[A-Za-z0-9._@ -]{1,128}`) | `dashboard-user` | Default "Acting as" name recorded in the audit trail (editable in the sidebar) |
+| `DASHBOARD_ACTOR` | str (`[A-Za-z0-9._@ -]{1,128}`) \| null | `null` | Pre-fills "Acting as" in the sidebar. With `null`, each reviewer types their name, and the review buttons stay disabled until they do (the name goes into the audit trail) |
 | `DASHBOARD_PAGE_SIZE` | int 1–200 | `25` | Findings per page |
+| `DASHBOARD_MAX_UPLOAD_MB` | int > 0 | `50` | Per-file limit in the upload widget; keep it equal to the API's `INGESTION__MAX_UPLOAD_MB` so oversized files are refused before uploading |
+| `DASHBOARD_RESOURCE_ID_DISPLAY_LEN` | int 8–1024 | `32` | Longer resource IDs are shortened in the findings table (last path segment, `…` prefix); the details show the full ID |
+| `labels.rules` | map rule id → name | `idle_vm: Idle VM`, … | Display names of rules (filter, table, charts). Rules missing here are shown humanized (`new_rule` → `New rule`) and are not in the Rule filter |
+| `labels.providers` | map → name | `aws: AWS`, `azure: Azure` | Display names of providers |
+| `labels.resource_types` | map → name | `vm: VM`, `public_ip: Public IP`, … | Display names of resource types |
+| `badge_colors.status` | map status → theme color | `open: orange`, `approved: green`, `ignored: gray` | Badge colors in the findings table (`red`, `orange`, `yellow`, `green`, `blue`, `violet`, `gray`) |
+| `badge_colors.confidence` | map confidence → theme color | `high: blue`, `suspected: violet` | Badge colors in the findings table |
 | `DASHBOARD_LOGGING__LEVEL` | `DEBUG`…`CRITICAL` | `INFO` | Dashboard log level (logs go to stderr through the `dashboard` logger) |
 | `DASHBOARD_LOGGING__FORMAT` | `console` \| `json` | `console` | Pretty console lines or one JSON object per line |
 | `DASHBOARD_TIMEOUT__CONNECT_S` | float > 0 | `3` | Connect timeout (seconds) |
