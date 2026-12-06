@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.config.settings import Settings
 from dashboard import presenters
-from dashboard.api_client import ApiClient, ApiError, DataClient, SyncClient
+from dashboard.api_client import ApiClient, ApiError, DataClient, RulesClient, SyncClient
 from dashboard.config import RetrySettings
 from tests.conftest import SAMPLE_DIR, SAMPLE_UPLOADS
 
@@ -79,3 +79,24 @@ def test_sync_contract_without_configured_sources(client: TestClient, settings: 
         sync.sync(None, None)
     assert caught.value.status == 422
     assert "no sync sources are configured" in caught.value.message
+
+
+def test_rules_and_dry_run_through_the_dashboard_clients(
+    client: TestClient, settings: Settings, api: ApiClient, data: DataClient
+) -> None:
+    rules = RulesClient(client, settings.api_v1_prefix, NO_RETRY, settings.http.actor_header)
+    saved = rules.save_rule("old_snapshot", True, {"max_age_days": 100_000}, "dash-user")
+    assert (saved["params"][0]["value"], saved["updated_by"]) == (100_000.0, "dash-user")
+    for name, _ in SAMPLE_UPLOADS:
+        data.upload(name, (SAMPLE_DIR / name).read_bytes(), None, None)
+    assert "old_snapshot" not in data.run_analysis()["findings_by_rule"]
+    assert rules.reset_rule("old_snapshot")["updated_by"] is None
+    assert [item["rule_id"] for item in rules.list_rules()["items"]][-1] == "old_snapshot"
+
+    finding = api.list_findings({"rule_id": "unattached_disk"}, 1, 0)["items"][0]
+    api.act(finding["id"], "approve", "dash-user", None)
+    report = api.execute([finding["id"]], True, None, "dash-user")  # dry run only: nothing is executed
+    assert report["runs"][0]["outcome"] == "dry_run"
+    with pytest.raises(ApiError) as unconfirmed:
+        api.execute([finding["id"]], False, None, "dash-user")
+    assert unconfirmed.value.status == 422

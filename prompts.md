@@ -382,3 +382,25 @@ Commit the working tree changes with a sensible message.
 ```
 
 **Outcome:** Committed the dashboard UX revision (items 12–23) and the turn 27–28 log entries. `.claude/launch.json` was left out on purpose (local run helper).
+
+## Turn 29 — Elapsed: 12h 10m
+- Timestamp (UTC): 2026-12-06T07:05:10Z
+
+```
+Do the following:
+
+1. Create a menu item from where the rules for the finding can be customized
+2. Give option to select multiple finding and approve them all together
+3. In scripts show all the approved findings and give an option to execute commands from there
+
+Done when: Rules are getting saved properly. Multiple findings  can be approved in one go. In scripts section an execute button is available and should be working properly. Run all the test cases. Commit
+```
+
+**Decision asked:** item 3 conflicts with ADR 0002 / AGENTS.md ("never runs commands"). Options offered: dry-run first, live execution, simulation only. The user chose **live execution**, recorded as ADR 0004.
+
+**Outcome:**
+- **Rules menu item:** each rule can be turned on or off and its numeric thresholds changed. Settings are saved in a new `rule_overrides` table with who and when, validated against the config bounds, and applied by the next analysis run. Reset to defaults is available. New `GET/PUT/DELETE /api/v1/rules`.
+- **Bulk approve:** already present since items 1–11. Rows are selected in the Findings table, then **Approve selected**. Checked in the browser (selection only).
+- **Scripts:** lists every approved finding (all pages), with row selection, the script download and an **Execute** section. Execute starts as a dry run; a live run needs "EXECUTE" typed and a reviewer name. `POST /api/v1/remediation/execute` runs the generated aws/az commands on the API host: approved findings only, once each, allow-listed programs, no shell, per-command timeout, steps in order, audited (`execute` / `execute_failed`).
+- **Docs:** AGENTS.md §16, security, configuration, API, architecture, CHANGELOG, two new feature docs.
+- **Checks:** all gates green (645 tests, 99.03% coverage). In the browser: rule saved and reset, bulk selection shown, dry run listed 3 commands, live run locked until the phrase is typed. No live run was performed, and tests use a fake runner. Committed.

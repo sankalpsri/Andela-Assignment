@@ -12,8 +12,11 @@ from app.core.enums import FindingStatus, UploadKind
 from app.core.ingestion.models import UploadRequest
 from app.core.ingestion.service import UploadService
 from app.core.rules.service import AnalysisService
+from app.core.rules.settings_service import RuleSettingsService
 from app.db.database import Database
 from app.db.models import Finding
+from app.db.rule_repositories import SqlRuleOverrideStore
+from app.db.unit_of_work import SqlUnitOfWork
 from tests.conftest import SAMPLE_DIR
 from tests.factories import FixedClock
 
@@ -29,8 +32,13 @@ EXPECTED = json.loads((SAMPLE_DIR / "expected_findings.json").read_text(encoding
 
 
 @pytest.fixture
-def analysis(settings: Settings, database: Database) -> AnalysisService:
-    return build_analysis_service(settings, database, CLOCK)
+def rule_settings(settings: Settings, database: Database) -> RuleSettingsService:
+    return RuleSettingsService(SqlUnitOfWork(database, SqlRuleOverrideStore), settings.rules, CLOCK)
+
+
+@pytest.fixture
+def analysis(settings: Settings, database: Database, rule_settings: RuleSettingsService) -> AnalysisService:
+    return build_analysis_service(settings, database, rule_settings, CLOCK)
 
 
 @pytest.fixture
@@ -76,3 +84,18 @@ def test_empty_database_gives_an_empty_report(analysis: AnalysisService) -> None
     report = analysis.run()
     assert (report.resources_analyzed, report.findings_total) == (0, 0)
     assert report.reference_date == CLOCK.instant.date()
+
+
+@pytest.mark.usefixtures("loaded")
+def test_saved_rule_settings_apply_from_the_next_run(
+    analysis: AnalysisService, rule_settings: RuleSettingsService
+) -> None:
+    rule_settings.update("old_snapshot", True, {"max_age_days": 100_000}, "ann")
+    rule_settings.update("idle_public_ip", False, {}, "ann")
+    report = analysis.run()
+    assert "old_snapshot" not in report.findings_by_rule  # no snapshot is that old
+    assert "idle_public_ip" not in report.findings_by_rule  # disabled
+    assert report.findings_by_rule["unattached_disk"] == {"high": 5}
+    rule_settings.reset("old_snapshot")
+    rule_settings.update("idle_public_ip", True, {}, "ann")
+    assert analysis.run().findings_total == 13

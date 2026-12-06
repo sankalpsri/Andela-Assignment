@@ -1,6 +1,6 @@
 # Cloud Cost Optimizer & Remediation Engine
 
-FinOps tool. It ingests AWS and Azure billing exports (CSV/JSON), finds orphaned resources (unattached disks, idle public IPs, idle VMs, old snapshots) and **generates** the CLI commands and SDK code that decommission them. Commands are produced, never run; dry-run is the default and a snapshot is taken first.
+FinOps tool. It ingests AWS and Azure billing exports (CSV/JSON), finds orphaned resources (unattached disks, idle public IPs, idle VMs, old snapshots) and **generates** the CLI commands and SDK code that decommission them. Commands run only when you ask: download a dry-run-by-default script, or use **Execute** on the Scripts page for approved findings (dry run first; a live run needs a typed confirmation, ADR 0004). A snapshot is taken first. Rule thresholds can be changed on the **Rules** page.
 
 > **Status:** MVP complete (M1–M7) plus manual cloud billing sync (M8). ruff, mypy (strict), bandit, pip-audit and secret scanning are clean; coverage ≥ 95 %.
 

@@ -59,6 +59,15 @@ class FindingAction(StrEnum):
     REOPEN = "reopen"
 
 
+class ExecutionOutcome(StrEnum):
+    """Result of executing one finding's remediation commands (ADR 0004)."""
+
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+    DRY_RUN = "dry_run"
+
+
 class ScriptFormat(StrEnum):
     """Formats of the exported remediation script."""
 

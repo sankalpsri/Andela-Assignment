@@ -1,7 +1,7 @@
 # Security
 
 - Secrets come only from env or `.env` (git-ignored) and are typed as `SecretStr`. They are never logged.
-- Remediation is **generate-only** (ADR 0002): the app never changes anything in a cloud. Its only cloud calls are the optional, read-only billing sync (ADR 0003). Exported scripts are **dry-run by default** (`REMEDIATION__DRY_RUN_DEFAULT`), contain **approved** findings only, and approvals are audited.
+- Remediation commands change the cloud only when a user runs them: from an exported script (**dry-run by default**, `REMEDIATION__DRY_RUN_DEFAULT`) or with **Execute** on the Scripts page (ADR 0004). Both cover **approved** findings only, and approvals and executions are audited. Otherwise the app's only cloud calls are the optional, read-only billing sync (ADR 0003).
 - Parameterised SQL only (ORM). `yaml.safe_load` only.
 - Scans: `bandit`, `pip-audit` and `detect-secrets`, all run by `scripts/check.ps1` (and the optional pre-commit hooks). Secret findings are checked against `.secrets.baseline`, whose entries are reviewed placeholders (`user:pass` URL examples, header names, test keys); a test keeps every entry marked as reviewed.
 - `tests/quality` fails the build on `eval`, `exec`, `pickle`, `yaml.load`, `print`, bare or silent `except`, and `os.environ` reads outside the settings modules.
@@ -16,7 +16,7 @@
 - Talks to the API only, over HTTP, with connect and read timeouts. It holds no database credentials.
 - `DASHBOARD_API_KEY` is a `SecretStr`, sent only in the API key header, never logged or shown.
 - Errors show the API's problem `detail` only, never a stack trace or response body. Dashboard logs carry the HTTP status, not the body or the actor.
-- Remediation scripts are offered for download and shown as text; the dashboard never runs them.
+- Remediation scripts are offered for download and shown as text. **Execute** sends finding IDs to the API, never commands: the API regenerates the commands from its own templates.
 - Uploads and status changes are not retried, so a timeout can't approve twice or upload twice (the API's 409 guards would also stop it).
 
 ## Remediation scripts (command injection)
@@ -44,6 +44,22 @@ Without sync, the app needs **no** cloud credentials: it reads uploaded files on
 | Azure | `Cost Management Reader`, `Reader` (for `az disk list`) | `Microsoft.Compute/snapshots/write`, `Microsoft.Compute/disks/delete`, `Microsoft.Network/publicIPAddresses/delete`, `Microsoft.Compute/virtualMachines/deallocate/action`, `Microsoft.Compute/virtualMachines/delete` (only if uncommented), `Microsoft.Compute/snapshots/delete` |
 
 Scope these to the affected accounts, subscriptions or resource groups and grant them only for the cleanup window.
+
+## Command execution (ADR 0004)
+- **Where it runs:** on the API host, with that host's `aws` / `az` CLI login. Give that login only the "Running the generated steps" permissions above, scoped to the cleanup, and remove them afterwards.
+- **Guards:**
+  - Approved findings only, each run once.
+  - Programs allow-listed (`EXECUTION__ALLOWED_PROGRAMS`); no shell (argv lists, `shell=False`); a per-command timeout (`EXECUTION__TIMEOUT_S`).
+  - Commented-out steps never run.
+  - A live run needs the typed confirmation phrase (`EXECUTION__CONFIRM_PHRASE`) and an actor.
+  - `EXECUTION__ENABLED=false` turns execution off.
+- **Injection:** command values come from resource IDs that must fully match strict patterns and are shell-quoted; the request carries only finding IDs.
+- **Output:** each command's output tail (`EXECUTION__OUTPUT_MAX_CHARS`) is returned to the caller and never logged.
+- **Audit:** each live run adds an `execute` / `execute_failed` entry (actor, time, summary) to the finding's audit trail.
+- **Authorization:** the endpoint is behind the API key like every other route. There are no per-user roles yet: anyone with the dashboard and a name can execute. Restrict network access to the dashboard accordingly.
+
+## Rule customization
+Saved rule settings (`rule_overrides` table) are validated against the same bounds as `config/defaults.yaml` and record who changed them. Patterns and resource types cannot be changed from the API.
 
 ## Threat notes
 _Add threat notes per feature._

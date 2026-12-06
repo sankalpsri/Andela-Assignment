@@ -15,11 +15,13 @@ class _Frozen(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class _RuleConfig(_Frozen):
+class RuleConfig(_Frozen):
+    """Base of one rule's parameters; its numeric fields can be overridden from the dashboard."""
+
     resource_types: frozenset[ResourceType] = Field(min_length=1)
 
 
-class UnattachedDiskConfig(_RuleConfig):
+class UnattachedDiskConfig(RuleConfig):
     """`unattached_disk` parameters."""
 
     unattached_states: frozenset[str]
@@ -28,7 +30,7 @@ class UnattachedDiskConfig(_RuleConfig):
     io_usage_patterns: ProviderPatterns
 
 
-class IdlePublicIpConfig(_RuleConfig):
+class IdlePublicIpConfig(RuleConfig):
     """`idle_public_ip` parameters."""
 
     unattached_states: frozenset[str]
@@ -38,7 +40,7 @@ class IdlePublicIpConfig(_RuleConfig):
     group_peer_types: frozenset[ResourceType] = Field(min_length=1)
 
 
-class IdleVmConfig(_RuleConfig):
+class IdleVmConfig(RuleConfig):
     """`idle_vm` parameters."""
 
     cpu_threshold_pct: float = Field(gt=0, le=100)
@@ -50,7 +52,7 @@ class IdleVmConfig(_RuleConfig):
     network_usage_patterns: ProviderPatterns
 
 
-class OldSnapshotConfig(_RuleConfig):
+class OldSnapshotConfig(RuleConfig):
     """`old_snapshot` parameters."""
 
     max_age_days: int = Field(gt=0)

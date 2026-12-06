@@ -1,6 +1,6 @@
 """What every page receives: the API (as a Protocol, so tests can fake it), settings and the actor."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -35,6 +35,10 @@ class DashboardApi(Protocol):
         """Remediation script for approved findings."""
         ...
 
+    def execute(self, finding_ids: list[int], is_dry_run: bool, confirm: str | None, actor: str) -> Json:
+        """Run (or dry-run) approved findings' commands (ADR 0004)."""
+        ...
+
     def act(self, finding_id: int, action: str, actor: str, note: str | None) -> Json:
         """Approve, ignore or reopen a finding."""
         ...
@@ -53,6 +57,22 @@ class DataApi(Protocol):
 
     def run_analysis(self) -> Json:
         """Run the rule engine."""
+        ...
+
+
+class RulesApi(Protocol):
+    """The rule customization calls the Rules page makes."""
+
+    def list_rules(self) -> Json:
+        """Every rule with its effective settings."""
+        ...
+
+    def save_rule(self, rule_id: str, is_enabled: bool, params: Mapping[str, float], actor: str) -> Json:
+        """Save one rule's settings."""
+        ...
+
+    def reset_rule(self, rule_id: str) -> Json:
+        """Back to the configured defaults."""
         ...
 
 
@@ -75,6 +95,7 @@ class PageContext:
     api: DashboardApi
     data: DataApi
     sync: SyncApi
+    rules: RulesApi
     settings: DashboardSettings
     actor: str
-    navigate: Callable[[str], None]  # switch to another page by key (`overview`, `upload`, `findings`, `scripts`)
+    navigate: Callable[[str], None]  # switch to another page by its key (`PageSpec.key` in the shell)

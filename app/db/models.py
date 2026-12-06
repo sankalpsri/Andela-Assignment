@@ -137,3 +137,14 @@ class AuditEvent(Base):
     at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
 
     finding: Mapped[Finding] = relationship(back_populates="audit_events")
+
+
+class RuleOverrideRow(Base):
+    """A rule customization saved from the dashboard (applied on top of `rules.*`)."""
+
+    __tablename__ = "rule_overrides"
+    rule_id: Mapped[str] = mapped_column(String(SHORT_LEN), primary_key=True)
+    is_enabled: Mapped[bool]
+    params: Mapped[dict[str, float]] = mapped_column(json_type(), default=dict)
+    updated_by: Mapped[str] = mapped_column(String(MEDIUM_LEN))
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)

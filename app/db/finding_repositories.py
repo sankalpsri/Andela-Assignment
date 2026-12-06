@@ -112,7 +112,7 @@ class SqlFindingStore:
         self._session.add(
             AuditEvent(
                 finding_id=event.finding_id,
-                action=event.action.value,
+                action=event.action,
                 from_status=event.from_status,
                 to_status=event.to_status,
                 actor=event.actor,

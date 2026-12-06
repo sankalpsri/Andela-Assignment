@@ -99,3 +99,4 @@ See §1.7.
 | Date | Change |
 |---|---|
 | 2026-12-06 | Initial remediation (M5). |
+| 2026-12-06 | Commands of approved findings can be executed from the API (ADR 0004); see [remediation-execution.md](remediation-execution.md). Plans and scripts are unchanged. |

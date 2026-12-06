@@ -13,6 +13,8 @@ recent_uploads: 10               # uploads listed on the Upload page
 analyse_after_import: true       # default of "Run the analysis after importing"
 max_upload_mb: 50                # per file; keep equal to the API's INGESTION__MAX_UPLOAD_MB
 resource_id_display_len: 32      # longer resource IDs are shortened in the findings table (full ID in the details)
+execute_confirm_phrase: EXECUTE  # typed to confirm a live run; must match the API's EXECUTION__CONFIRM_PHRASE
+execute_dry_run_default: true    # the Scripts page starts in dry-run mode (only lists the commands)
 labels:                          # display names; unknown values are shown humanized (idle_vm -> Idle vm)
   rules:
     unattached_disk: Unattached disk
@@ -30,6 +32,14 @@ labels:                          # display names; unknown values are shown human
     aws_describe_volumes: AWS describe-volumes
     azure_disk_list: Azure az disk list
     metrics_generic: Metrics
+  params:                        # rule parameters on the Rules page
+    min_active_days: Minimum days billed
+    min_idle_days: Minimum idle days
+    cpu_threshold_pct: CPU threshold (%)
+    min_period_days: Minimum days of CPU metrics
+    min_hours_per_day: Minimum running hours per day
+    max_network_gb_per_day: Maximum network out (GB/day)
+    max_age_days: Maximum age (days)
   resource_types:
     disk: Disk
     vm: VM
@@ -50,6 +60,7 @@ timeout:
   connect_s: 3
   read_s: 60                     # uploads and analysis can take a few seconds
   sync_read_s: 600               # cloud sync waits for AWS/Azure (Azure reports can take minutes)
+  execute_read_s: 3600           # running remediation commands: each can take up to EXECUTION__TIMEOUT_S on the API
 retry:                           # idempotent calls only (GETs, run analysis)
   max_attempts: 3
   backoff_base_s: 0.5

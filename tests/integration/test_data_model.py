@@ -17,7 +17,7 @@ from app.schemas.line_item import LineItemRead
 from app.schemas.metric import MetricRead
 from app.schemas.upload import UploadRead
 
-EXPECTED_TABLES = {"uploads", "line_items", "inventory", "metrics", "findings", "audit_events"}
+EXPECTED_TABLES = {"uploads", "line_items", "inventory", "metrics", "findings", "audit_events", "rule_overrides"}
 DISK_ID = "vol-0abc123def4567890"
 PERIOD_START = datetime(2026, 11, 1, tzinfo=UTC)
 CREATED_AT = datetime(2026, 6, 1, 12, 30, tzinfo=UTC)

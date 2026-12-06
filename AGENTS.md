@@ -342,4 +342,4 @@ Copy this into every PR or turn summary and tick each item honestly.
 - **Audit log:** after every turn, append the user's exact prompt to `prompts.md` under `## Turn N — Elapsed: Xh YYm`.
 - **Time check:** the timer start is stored in `.timer_start` (UTC). End every response with **Elapsed Time**, computed from that file and never estimated. The MVP target is 4–6 h and the hard cap is 16 h.
 - When a decision belongs to the user (scope, cost, credentials, destructive operations), ask instead of assuming.
-- Never commit secrets. The engine only **generates** remediation commands and never runs them against a cloud (ADR 0002).
+- Never commit secrets. Remediation commands run only for **approved** findings, on an explicit, confirmed request, and are audited (ADR 0004, which replaces the generate-only rule of ADR 0002). Tests never run real cloud commands.

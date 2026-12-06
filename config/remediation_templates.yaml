@@ -1,4 +1,4 @@
-# Remediation steps per (provider, resource_type). Generate-only: nothing here is ever executed by the app (ADR 0002).
+# Remediation steps per (provider, resource_type). Exported as scripts, and run from the API only for approved findings with a confirmed request (ADR 0004).
 #
 # id_pattern  must fully match the finding's resource ID (safety check); its named groups become template variables.
 # Variables:  every named group, resource_id, finding_id, backup_name, and region (only when it matches region_patterns).

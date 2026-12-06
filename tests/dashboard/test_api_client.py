@@ -8,7 +8,15 @@ import pytest
 from pydantic import SecretStr
 from structlog.testing import capture_logs
 
-from dashboard.api_client import REQUEST_ID_HEADER, ApiClient, ApiError, DataClient, SyncClient, http_client
+from dashboard.api_client import (
+    REQUEST_ID_HEADER,
+    ApiClient,
+    ApiError,
+    DataClient,
+    RulesClient,
+    SyncClient,
+    http_client,
+)
 from dashboard.config import DashboardSettings, RetrySettings
 
 PREFIX = "/api/v1"
@@ -243,5 +251,51 @@ def test_sync_client_from_settings_uses_the_sync_timeout() -> None:
     try:
         client = SyncClient.from_settings(settings, http)
         assert client._timeout.read == settings.timeout.sync_read_s  # inspecting the configured client
+    finally:
+        http.close()
+
+
+def _rules_client(handler: Handler) -> RulesClient:
+    http = httpx2.Client(transport=httpx2.MockTransport(handler), base_url="http://api.test")
+    return RulesClient(http, PREFIX, FAST_RETRY, "X-Actor")
+
+
+def test_rules_calls() -> None:
+    recorder = Recorder(httpx2.Response(200, json={"items": []}))
+    client = _rules_client(recorder)
+    client.list_rules()
+    client.save_rule("idle_vm", False, {"cpu_threshold_pct": 3.0}, "ann")
+    client.reset_rule("idle_vm")
+    get, put, delete = recorder.requests
+    assert (get.method, get.url.path) == ("GET", "/api/v1/rules")
+    assert (put.method, put.url.path, put.headers["X-Actor"]) == ("PUT", "/api/v1/rules/idle_vm", "ann")
+    assert json.loads(put.content) == {"is_enabled": False, "params": {"cpu_threshold_pct": 3.0}}
+    assert (delete.method, delete.url.path) == ("DELETE", "/api/v1/rules/idle_vm")
+
+
+def test_execute_is_never_retried_and_uses_its_own_timeout() -> None:
+    recorder = Recorder(_problem(503, "busy"))
+    http = httpx2.Client(transport=httpx2.MockTransport(recorder), base_url="http://api.test")
+    client = ApiClient(http, PREFIX, FAST_RETRY, "X-Actor", httpx2.Timeout(900, connect=3))
+    with pytest.raises(ApiError):
+        client.execute([1, 2], False, "EXECUTE", "ann")
+    (request,) = recorder.requests
+    assert (request.method, request.url.path, request.headers["X-Actor"]) == (
+        "POST",
+        "/api/v1/remediation/execute",
+        "ann",
+    )
+    assert json.loads(request.content) == {"finding_ids": [1, 2], "dry_run": False, "confirm": "EXECUTE"}
+    assert request.extensions["timeout"]["read"] == 900
+
+
+def test_rules_client_from_settings_and_execute_timeout() -> None:
+    settings = DashboardSettings(_env_file=None)
+    http = http_client(settings)
+    try:
+        RulesClient.from_settings(settings, http)
+        api = ApiClient.from_settings(settings, http)
+        assert api._execute_timeout is not None  # inspecting the configured client
+        assert api._execute_timeout.read == settings.timeout.execute_read_s
     finally:
         http.close()

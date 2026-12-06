@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI
 
 from app.api.errors import register_error_handlers
 from app.api.middleware import CorrelationIdMiddleware
-from app.api.routes import analysis, findings, health, remediation, summary, sync, uploads
+from app.api.routes import analysis, findings, health, remediation, rules, summary, sync, uploads
 from app.api.security import require_api_key
 from app.bootstrap import build_container
 from app.config.logging import configure_logging, get_logger
@@ -49,7 +49,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(CorrelationIdMiddleware, settings=resolved.http)
     register_error_handlers(app)
     app.include_router(health.router, prefix=resolved.api_v1_prefix)
-    routers = (uploads.router, analysis.router, findings.router, remediation.router, summary.router, sync.router)
+    routers = (
+        uploads.router, analysis.router, findings.router, remediation.router, rules.router, summary.router, sync.router
+    )  # fmt: skip
     for router in routers:
         app.include_router(router, prefix=resolved.api_v1_prefix, dependencies=[Depends(require_api_key)])
     return app

@@ -11,6 +11,8 @@ from app.config.ingestion import load_ingestion_config
 from app.config.remediation import load_remediation_templates
 from app.config.settings import Settings, SyncSettings
 from app.core.errors import ConfigurationError
+from app.core.execution.models import ExecutionOptions
+from app.core.execution.service import ExecutionService
 from app.core.findings.service import FindingService
 from app.core.findings.summary import SummaryService
 from app.core.ingestion.classifier import ResourceTypeClassifier
@@ -25,9 +27,8 @@ from app.core.remediation.registry import GeneratorRegistry
 from app.core.remediation.scripts import PythonScriptRenderer, ShellScriptRenderer
 from app.core.remediation.service import ExportOptions, RemediationService
 from app.core.rules.aggregator import AggregationSettings, UsageAggregator
-from app.core.rules.catalog import build_rules
-from app.core.rules.engine import RuleEngine
 from app.core.rules.service import AnalysisService
+from app.core.rules.settings_service import ConfiguredRuleEngine, RuleSettingsService
 from app.core.sync.base import BillingSource
 from app.core.sync.models import SyncLimits
 from app.core.sync.service import SyncService
@@ -36,7 +37,9 @@ from app.db.analysis_repositories import SqlAnalysisRepositories
 from app.db.database import Database
 from app.db.finding_repositories import SqlWorkflowRepositories
 from app.db.repositories import SqlIngestionRepositories
+from app.db.rule_repositories import SqlRuleOverrideStore
 from app.db.unit_of_work import SqlUnitOfWork
+from app.providers.command_runner import SubprocessRunner
 from app.providers.resilience import RetryPolicy, SourceLimits
 
 CLOUD_EXTRA_HINT = "cloud sync needs the optional 'cloud' dependencies: python -m uv sync --extra cloud"
@@ -51,6 +54,8 @@ class Services:
     findings: FindingService
     summary: SummaryService
     remediation: RemediationService
+    execution: ExecutionService
+    rules: RuleSettingsService
     sync: SyncService
 
 
@@ -90,8 +95,10 @@ def build_upload_service(settings: Settings, database: Database) -> UploadServic
     return UploadService(uow, ReaderRegistry(readers), NormalizerRegistry(normalizers), limits)
 
 
-def build_analysis_service(settings: Settings, database: Database, clock: Clock) -> AnalysisService:
-    """Wire the aggregator, the enabled rules and the unit of work.
+def build_analysis_service(
+    settings: Settings, database: Database, rule_settings: RuleSettingsService, clock: Clock
+) -> AnalysisService:
+    """Wire the aggregator, the customizable rules and the unit of work.
 
     Raises:
         ConfigurationError: if `rules.enabled` names an unknown rule.
@@ -104,22 +111,28 @@ def build_analysis_service(settings: Settings, database: Database, clock: Clock)
         resource_group_patterns=rules.resource_group_patterns,
     )
     uow = SqlUnitOfWork(database, partial(SqlAnalysisRepositories, chunk_size=settings.ingestion.chunk_size))
-    return AnalysisService(uow, UsageAggregator(aggregation, clock), RuleEngine(build_rules(rules)), clock)
+    engines = ConfiguredRuleEngine(rule_settings)
+    engines.build()  # fail fast on an unknown rule id in rules.enabled
+    return AnalysisService(uow, UsageAggregator(aggregation, clock), engines, clock)
 
 
-def build_remediation_service(
-    settings: Settings, workflow: UnitOfWork[WorkflowRepositories], clock: Clock
-) -> RemediationService:
-    """Wire the 8 configured generators and the two script renderers.
+def build_generators(settings: Settings) -> GeneratorRegistry:
+    """The 8 configured remediation generators.
 
     Raises:
         ConfigurationError: if the remediation templates file is invalid.
     """
     templates = load_remediation_templates(settings.remediation.templates_path)
-    generators = GeneratorRegistry(
+    return GeneratorRegistry(
         TemplateGenerator(spec, templates.backup_name_template, templates.region_patterns)
         for spec in templates.generators
     )
+
+
+def build_remediation_service(
+    settings: Settings, workflow: UnitOfWork[WorkflowRepositories], generators: GeneratorRegistry, clock: Clock
+) -> RemediationService:
+    """Wire the generators and the two script renderers."""
     options = ExportOptions(
         is_dry_run_default=settings.remediation.dry_run_default,
         page_size=settings.remediation.export_page_size,
@@ -127,6 +140,16 @@ def build_remediation_service(
     )
     renderers: list[ScriptRenderer] = [ShellScriptRenderer(), PythonScriptRenderer()]
     return RemediationService(workflow, generators, renderers, options, clock)
+
+
+def build_execution_service(
+    settings: Settings, workflow: UnitOfWork[WorkflowRepositories], generators: GeneratorRegistry, clock: Clock
+) -> ExecutionService:
+    """Wire the command runner (child processes, no shell) and the execution safety settings (ADR 0004)."""
+    execution = settings.execution
+    runner = SubprocessRunner(execution.timeout_s, execution.output_max_chars)
+    options = ExecutionOptions(execution.enabled, execution.confirm_phrase, execution.allowed_programs)
+    return ExecutionService(workflow, generators, runner, options, clock)
 
 
 def _source_limits(settings: Settings) -> SourceLimits:
@@ -206,16 +229,20 @@ def build_container(settings: Settings) -> Container:
     clock = SystemClock()
     workflow = SqlUnitOfWork(database, SqlWorkflowRepositories)
     uploads = build_upload_service(settings, database)
+    rule_settings = RuleSettingsService(SqlUnitOfWork(database, SqlRuleOverrideStore), settings.rules, clock)
+    generators = build_generators(settings)
     return Container(
         settings=settings,
         database=database,
         clock=clock,
         services=Services(
             uploads=uploads,
-            analysis=build_analysis_service(settings, database, clock),
+            analysis=build_analysis_service(settings, database, rule_settings, clock),
             findings=FindingService(workflow, settings.findings.transitions, clock),
             summary=SummaryService(workflow, settings.summary),
-            remediation=build_remediation_service(settings, workflow, clock),
+            remediation=build_remediation_service(settings, workflow, generators, clock),
+            execution=build_execution_service(settings, workflow, generators, clock),
+            rules=rule_settings,
             sync=build_sync_service(settings, uploads, clock),
         ),
     )

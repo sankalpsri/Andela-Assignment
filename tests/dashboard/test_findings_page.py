@@ -44,7 +44,7 @@ def test_selected_row_shows_summary_evidence_steps_and_audit() -> None:
     }  # fmt: skip
     assert "aws ec2 stop-instances" in _texts(app.code)[0]
     assert [expander.label for expander in app.expander] == [
-        "Remediation steps (generated only, never run)",
+        "Remediation steps (run them from the Scripts page once approved)",
         "Audit trail",
     ]
 

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from app.core.enums import Confidence, FindingAction, FindingStatus, Provider
+from app.core.enums import Confidence, FindingStatus, Provider
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +65,7 @@ class NewAuditEvent:
     """An audit entry to append."""
 
     finding_id: int
-    action: FindingAction
+    action: str  # a review action (`FindingAction`) or an execution outcome (`execute`, `execute_failed`)
     from_status: FindingStatus
     to_status: FindingStatus
     actor: str

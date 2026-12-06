@@ -95,6 +95,17 @@ remediation:
   export_page_size: 200          # approved findings read per query during export
   filename_prefix: cco-remediation
 
+# Running approved findings' remediation commands from the dashboard / POST /api/v1/remediation/execute (ADR 0004).
+# Commands run on the API host with its own aws/az CLI login; nothing runs unless a finding is approved
+# and, for a live run, the request carries confirm_phrase. A dry run only lists the commands.
+execution:
+  enabled: true                  # false: the endpoint refuses every run
+  confirm_phrase: EXECUTE        # typed by the user to confirm a live run
+  allowed_programs: [aws, az]    # the only programs a generated command may start
+  timeout_s: 300                 # per command
+  output_max_chars: 4000         # tail of each command's output returned to the caller
+  max_findings: 200              # findings per request
+
 # Manual billing sync from the clouds (ADR 0003): triggered only by the dashboard button / POST /api/v1/sync.
 # A source exists only when its key setting is set: SYNC__AWS__BUCKET and/or SYNC__AZURE__SCOPE.
 # Credentials are never configured here: AWS uses its standard chain, Azure uses DefaultAzureCredential.

@@ -1,5 +1,6 @@
 """A fake `DashboardApi` that records calls and returns canned responses."""
 
+from collections.abc import Mapping
 from typing import Any
 
 from dashboard.api_client import ApiError, DownloadedScript, Json, Params
@@ -81,6 +82,35 @@ SYNC_REPORT: Json = {
     ],
 }
 AWS_SOURCE: Json = {"name": "aws_s3_cur", "provider": "aws"}
+RULE: Json = {
+    "rule_id": "old_snapshot",
+    "is_enabled": True,
+    "params": [
+        {"name": "max_age_days", "value": 90.0, "default": 90.0, "is_integer": True, "minimum": 0.0,
+         "is_minimum_exclusive": True, "maximum": None},
+    ],
+    "updated_by": None,
+    "updated_at": None,
+}  # fmt: skip
+VM_RULE: Json = {
+    "rule_id": "idle_vm",
+    "is_enabled": False,
+    "params": [
+        {"name": "cpu_threshold_pct", "value": 3.0, "default": 5.0, "is_integer": False, "minimum": 0.0,
+         "is_minimum_exclusive": True, "maximum": 100.0},
+    ],
+    "updated_by": "bob",
+    "updated_at": "2026-12-06T09:30:00Z",
+}  # fmt: skip
+EXECUTION: Json = {
+    "is_dry_run": False,
+    "runs": [
+        {"finding_id": 8, "outcome": "succeeded", "message": "all 1 command(s) succeeded",
+         "steps": [{"title": "Delete the snapshot", "command": "aws ec2 delete-snapshot --snapshot-id snap-1",
+                    "exit_code": 0, "output": "ok\n"}]},
+        {"finding_id": 9, "outcome": "skipped", "message": "already executed on 2026-12-06 09:00 UTC", "steps": []},
+    ],
+}  # fmt: skip
 UPLOAD: Json = {
     "id": 1,
     "provider": "aws",
@@ -113,6 +143,7 @@ class FakeApi:
         self.summary_body = SUMMARY if summary is None else summary
         self.sources = sources or []
         self.uploads: list[Json] = [UPLOAD]
+        self.rules: list[Json] = [RULE, VM_RULE]
 
     def _record(self, method: str, *args: Any) -> None:  # reason: as above
         self.calls.append((method, *args))
@@ -174,6 +205,24 @@ class FakeApi:
     def upload(self, filename: str, content: bytes, kind: str | None, provider: str | None) -> Json:
         self._record("upload", filename, kind, provider)
         return UPLOAD_REPORT
+
+    def list_rules(self) -> Json:
+        self._record("list_rules")
+        return {"items": self.rules}
+
+    def save_rule(self, rule_id: str, is_enabled: bool, params: Mapping[str, float], actor: str) -> Json:
+        self._record("save_rule", rule_id, is_enabled, dict(params), actor)
+        return next(rule for rule in self.rules if rule["rule_id"] == rule_id)
+
+    def reset_rule(self, rule_id: str) -> Json:
+        self._record("reset_rule", rule_id)
+        return next(rule for rule in self.rules if rule["rule_id"] == rule_id)
+
+    def execute(self, finding_ids: list[int], is_dry_run: bool, confirm: str | None, actor: str) -> Json:
+        self._record("execute", finding_ids, is_dry_run, confirm, actor)
+        if is_dry_run:
+            return {"is_dry_run": True, "runs": [{**EXECUTION["runs"][0], "outcome": "dry_run"}]}
+        return EXECUTION
 
     def act(self, finding_id: int, action: str, actor: str, note: str | None) -> Json:
         self._record("act", finding_id, action, actor, note)

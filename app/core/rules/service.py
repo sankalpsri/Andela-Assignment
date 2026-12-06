@@ -8,7 +8,7 @@ import structlog
 from app.core.enums import Confidence
 from app.core.interfaces import AnalysisRepositories, Clock, UnitOfWork
 from app.core.rules.aggregator import UsageAggregator
-from app.core.rules.engine import RuleEngine
+from app.core.rules.engine import RuleEngineSource
 from app.core.rules.models import AnalysisReport, EngineResult
 from app.core.rules.profile import AnalysisContext
 
@@ -23,12 +23,12 @@ class AnalysisService:
         self,
         unit_of_work: UnitOfWork[AnalysisRepositories],
         aggregator: UsageAggregator,
-        engine: RuleEngine,
+        engines: RuleEngineSource,
         clock: Clock,
     ) -> None:
         self._uow = unit_of_work
         self._aggregator = aggregator
-        self._engine = engine
+        self._engines = engines
         self._clock = clock
 
     def run(self) -> AnalysisReport:
@@ -36,13 +36,15 @@ class AnalysisService:
 
         Raises:
             PersistenceError: if reading data or storing findings fails (nothing is stored).
+            ValidationError: if a saved rule customization is no longer valid.
         """
         started = time.perf_counter()
         logger.info("analysis_started")
+        engine = self._engines.build()  # picks up rule customizations saved since the last run
         with self._uow() as repositories:
             data = repositories.data
             context = self._aggregator.build(data.line_items(), data.inventory(), data.metrics())
-            result = self._engine.run(context)
+            result = engine.run(context)
             repositories.findings.upsert(result.findings, self._clock.now())
         report = _report(context, result)
         logger.info(

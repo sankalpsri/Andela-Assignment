@@ -109,6 +109,17 @@ class RemediationSettings(_Group):
         return project_path(self.templates_file)
 
 
+class ExecutionSettings(_Group):
+    """Running approved remediation commands from the API (ADR 0004)."""
+
+    enabled: bool
+    confirm_phrase: str = Field(min_length=1, max_length=64)
+    allowed_programs: frozenset[str] = Field(min_length=1)
+    timeout_s: float = Field(gt=0)
+    output_max_chars: int = Field(gt=0)
+    max_findings: int = Field(gt=0)
+
+
 class SyncTimeoutSettings(_Group):
     """Timeouts of cloud calls, in seconds."""
 
@@ -210,6 +221,7 @@ class Settings(BaseSettings):
     summary: SummaryConfig
     security: SecuritySettings
     remediation: RemediationSettings
+    execution: ExecutionSettings
     sync: SyncSettings
 
     @model_validator(mode="after")

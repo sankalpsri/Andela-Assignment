@@ -98,3 +98,4 @@ See §1.7. Rule failures never fail the request; they are listed in `failures`.
 | Date | Change |
 |---|---|
 | 2026-12-06 | Initial rule engine (M3). |
+| 2026-12-06 | `AnalysisService` builds its engine per run from the customizable settings (`RuleEngineSource`); see [rule-customization.md](rule-customization.md). |

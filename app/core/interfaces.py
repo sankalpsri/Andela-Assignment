@@ -10,10 +10,12 @@ from datetime import datetime
 from typing import Any, BinaryIO, Protocol
 
 from app.core.enums import FindingStatus, Provider, UploadKind
+from app.core.execution.models import CommandResult
 from app.core.findings.models import FindingDetail, FindingFilter, FindingView, NewAuditEvent, SavingsGroup, SpendTotal
 from app.core.ingestion.models import NewUpload, UploadSummary
 from app.core.paging import Page
 from app.core.records import FindingRecord, InventoryRecord, LineItemRecord, MetricRecord
+from app.core.rules.overrides import RuleOverride
 
 type RawRow = Mapping[str, Any]
 type NormalizedRecord = LineItemRecord | InventoryRecord | MetricRecord
@@ -206,6 +208,34 @@ class WorkflowRepositories(Protocol):
     @property
     def spend(self) -> SpendReader:
         """Spend aggregates."""
+        ...
+
+
+class RuleOverrideStore(Protocol):
+    """Saved rule customizations (one row per rule)."""
+
+    def all(self) -> list[RuleOverride]:
+        """Every saved override."""
+        ...
+
+    def save(self, override: RuleOverride) -> None:
+        """Insert or replace the override of `override.rule_id`."""
+        ...
+
+    def delete(self, rule_id: str) -> None:
+        """Remove the override of `rule_id` (no-op when there is none)."""
+        ...
+
+
+class CommandRunner(Protocol):
+    """Runs one remediation command (ADR 0004). Implementations never use a shell."""
+
+    def run(self, argv: Sequence[str]) -> CommandResult:
+        """Run `argv` and return its exit code and (truncated) output.
+
+        Raises:
+            RemediationError: if the program is missing, cannot start, or times out.
+        """
         ...
 
 

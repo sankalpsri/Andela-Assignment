@@ -130,15 +130,24 @@ class _Transport:
 class ApiClient:
     """Typed wrapper around the review endpoints: health, summary, findings, remediation and scripts."""
 
-    def __init__(self, http: httpx2.Client, prefix: str, retry: RetrySettings, actor_header: str) -> None:
+    def __init__(
+        self,
+        http: httpx2.Client,
+        prefix: str,
+        retry: RetrySettings,
+        actor_header: str,
+        execute_timeout: httpx2.Timeout | None = None,
+    ) -> None:
         self._http = http
         self._transport = _Transport(http, prefix, retry)
         self._actor_header = actor_header
+        self._execute_timeout = execute_timeout  # None: the pool's default timeout
 
     @classmethod
     def from_settings(cls, settings: DashboardSettings, http: httpx2.Client) -> "ApiClient":
-        """Client over the shared connection pool (see `http_client`)."""
-        return cls(http, settings.api_prefix, settings.retry, settings.actor_header)
+        """Client over the shared connection pool (see `http_client`), with `timeout.execute_read_s` for runs."""
+        timeout = httpx2.Timeout(settings.timeout.execute_read_s, connect=settings.timeout.connect_s)
+        return cls(http, settings.api_prefix, settings.retry, settings.actor_header, timeout)
 
     def close(self) -> None:
         """Release the connection pool."""
@@ -181,6 +190,41 @@ class ApiClient:
         headers = {self._actor_header: actor}
         path = f"/findings/{finding_id}/{action}"
         return self._transport.json("POST", path, is_retryable=False, json=body, headers=headers)
+
+    def execute(self, finding_ids: list[int], is_dry_run: bool, confirm: str | None, actor: str) -> Json:
+        """`POST /remediation/execute` (ADR 0004). Never retried: a live run changes the cloud."""
+        body = {"finding_ids": finding_ids, "dry_run": is_dry_run, "confirm": confirm}
+        timeout = {"timeout": self._execute_timeout} if self._execute_timeout else {}
+        headers = {self._actor_header: actor}
+        path = "/remediation/execute"
+        return self._transport.json("POST", path, is_retryable=False, json=body, headers=headers, **timeout)
+
+
+class RulesClient:
+    """The rule customization endpoints."""
+
+    def __init__(self, http: httpx2.Client, prefix: str, retry: RetrySettings, actor_header: str) -> None:
+        self._transport = _Transport(http, prefix, retry)
+        self._actor_header = actor_header
+
+    @classmethod
+    def from_settings(cls, settings: DashboardSettings, http: httpx2.Client) -> "RulesClient":
+        """Client over the shared connection pool."""
+        return cls(http, settings.api_prefix, settings.retry, settings.actor_header)
+
+    def list_rules(self) -> Json:
+        """`GET /rules`: every rule with its effective settings. Retried."""
+        return self._transport.json("GET", "/rules", is_retryable=True)
+
+    def save_rule(self, rule_id: str, is_enabled: bool, params: Mapping[str, float], actor: str) -> Json:
+        """`PUT /rules/{id}` (idempotent: the same body gives the same state, so retried)."""
+        body = {"is_enabled": is_enabled, "params": dict(params)}
+        headers = {self._actor_header: actor}
+        return self._transport.json("PUT", f"/rules/{rule_id}", is_retryable=True, json=body, headers=headers)
+
+    def reset_rule(self, rule_id: str) -> Json:
+        """`DELETE /rules/{id}`: back to the configured defaults (idempotent, retried)."""
+        return self._transport.json("DELETE", f"/rules/{rule_id}", is_retryable=True)
 
 
 class DataClient:

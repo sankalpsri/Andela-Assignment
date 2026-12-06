@@ -9,17 +9,18 @@ import streamlit as st
 import structlog
 
 from dashboard import presenters
-from dashboard.api_client import ApiClient, ApiError, DataClient, SyncClient, http_client
+from dashboard.api_client import ApiClient, ApiError, DataClient, RulesClient, SyncClient, http_client
 from dashboard.config import DashboardSettings
-from dashboard.context import DashboardApi, DataApi, PageContext, SyncApi
+from dashboard.context import DashboardApi, DataApi, PageContext, RulesApi, SyncApi
 from dashboard.logging_setup import configure_logging
-from dashboard.views import findings, overview, scripts, upload
+from dashboard.views import findings, overview, rules, scripts, upload
 
 logger = structlog.get_logger(__name__)
 
 API_SLOT = "dashboard_api"  # session_state slots; tests put fakes here
 DATA_SLOT = "dashboard_data"
 SYNC_SLOT = "dashboard_sync"
+RULES_SLOT = "dashboard_rules"
 NAV_SLOT = "dashboard_nav"  # a page key to switch to at the start of the next run (tests, deep links)
 # Expected client errors (bad state or input) are warnings; everything else is an error.
 _NOTICE_BY_STATUS: dict[int | None, Callable[[str], object]] = {404: st.warning, 409: st.warning, 422: st.warning}
@@ -40,16 +41,18 @@ PAGES = (
     PageSpec("upload", "Upload", upload.render, None),
     PageSpec("findings", "Findings", findings.render, "open"),
     PageSpec("scripts", "Scripts", scripts.render, "approved"),
+    PageSpec("rules", "Rules", rules.render, None),
 )
 
 
 @dataclass(frozen=True, slots=True)
 class Clients:
-    """The three API clients over one connection pool."""
+    """The API clients over one connection pool."""
 
     api: ApiClient
     data: DataClient
     sync: SyncClient
+    rules: RulesClient
 
 
 @st.cache_resource
@@ -68,6 +71,7 @@ def _shared_clients() -> Clients:
         ApiClient.from_settings(settings, http),
         DataClient.from_settings(settings, http),
         SyncClient.from_settings(settings, http),
+        RulesClient.from_settings(settings, http),
     )
 
 
@@ -87,6 +91,12 @@ def current_sync() -> SyncApi:
     """The injected sync API if any (tests), else the process-wide client."""
     injected: SyncApi | None = st.session_state.get(SYNC_SLOT)
     return injected if injected is not None else _shared_clients().sync
+
+
+def current_rules() -> RulesApi:
+    """The injected rules API if any (tests), else the process-wide client."""
+    injected: RulesApi | None = st.session_state.get(RULES_SLOT)
+    return injected if injected is not None else _shared_clients().rules
 
 
 @contextmanager
@@ -147,7 +157,7 @@ def main() -> None:
         st.switch_page(pages[key])
 
     def context() -> PageContext:
-        return PageContext(api, current_data(), current_sync(), settings, actor, navigate)
+        return PageContext(api, current_data(), current_sync(), current_rules(), settings, actor, navigate)
 
     for spec in PAGES:
         title = presenters.nav_title(spec.title, counts.get(spec.count_status or ""))

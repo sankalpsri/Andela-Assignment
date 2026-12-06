@@ -85,4 +85,5 @@ All database errors leave the layer as `app.core.errors.PersistenceError`, with 
 |---|---|
 | 2026-12-05 | Initial data model (M1). |
 | 2026-12-05 | `uploads.provider` optional for mixed-provider files (C2). |
+| 2026-12-06 | New table `rule_overrides` (rule customization, created automatically). `audit_events.action` also holds `execute` / `execute_failed` (ADR 0004). |
 | 2026-12-06 | `findings.currency`, `audit_events.from_status` / `to_status` (M4). No migrations yet (D11): recreate an existing database file. |

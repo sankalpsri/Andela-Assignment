@@ -1,6 +1,7 @@
 """Runs every enabled rule over the profiles of its resource types, isolating failures per resource."""
 
 from collections.abc import Sequence
+from typing import Protocol
 
 import structlog
 
@@ -10,6 +11,25 @@ from app.core.rules.models import EngineResult, RuleFailure
 from app.core.rules.profile import AnalysisContext, ResourceProfile
 
 logger = structlog.stdlib.get_logger(__name__)
+
+
+class RuleEngineSource(Protocol):
+    """Provides the engine for one analysis run (rules can be customized between runs)."""
+
+    def build(self) -> "RuleEngine":
+        """The engine over the currently enabled rules."""
+        ...
+
+
+class FixedRuleEngine:
+    """A `RuleEngineSource` that always returns the same engine (tests, fixed configuration)."""
+
+    def __init__(self, engine: "RuleEngine") -> None:
+        self._engine = engine
+
+    def build(self) -> "RuleEngine":
+        """The engine given at construction."""
+        return self._engine
 
 
 class RuleEngine:

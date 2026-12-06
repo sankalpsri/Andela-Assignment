@@ -15,6 +15,8 @@ ACTIONS = ("approve", "ignore", "reopen")
 SCRIPT_FORMATS = ("sh", "py")
 SYNC_STATUSES = ("ingested", "unchanged", "failed")
 BREAKDOWN_DIMENSIONS = ("rule", "provider", "region")
+EXECUTION_OUTCOMES = ("succeeded", "failed", "skipped", "dry_run")  # the API's ExecutionOutcome values
+PROBLEM_OUTCOMES = frozenset({"failed", "skipped"})  # outcomes explained under the results table
 ANY = "(any)"  # filter choice meaning "no filter"
 ACTION_PAST = {"approve": "Approved", "ignore": "Ignored", "reopen": "Reopened"}  # one per API action
 ELLIPSIS = "…"
@@ -413,3 +415,51 @@ def export_rows(items: Sequence[Mapping[str, Any]], names: FindingLabels) -> lis
         }
         for item in items
     ]
+
+
+def number(value: float, is_integer: bool) -> str:
+    """`14` for integer parameters, `0.1` / `5` for decimals (no trailing zeros)."""
+    return f"{int(value):,}" if is_integer else f"{value:,.6g}"
+
+
+def rule_badge(item: Mapping[str, Any]) -> str:
+    """Status badge of a rule card."""
+    return ":green-badge[Enabled]" if item["is_enabled"] else ":gray-badge[Disabled]"
+
+
+def rule_caption(item: Mapping[str, Any]) -> str:
+    """Who customized the rule, or that it uses the configured defaults."""
+    if item["updated_by"] is None:
+        return "Configured defaults"
+    return f"Customized by {item['updated_by']} on {display_time(item['updated_at'])}"
+
+
+def execution_summary(report: Mapping[str, Any]) -> str:
+    """`Dry run: 3 findings, 5 commands listed` or `2 succeeded, 1 failed, 0 skipped`."""
+    runs = report["runs"]
+    if report["is_dry_run"]:
+        commands = sum(len(run["steps"]) for run in runs if run["outcome"] == "dry_run")
+        skipped = sum(1 for run in runs if run["outcome"] == "skipped")
+        return f"Dry run: {len(runs) - skipped} findings, {commands} commands listed, {skipped} skipped. Nothing ran."
+    counts = {outcome: sum(1 for run in runs if run["outcome"] == outcome) for outcome in EXECUTION_OUTCOMES}
+    return f"{counts['succeeded']} succeeded, {counts['failed']} failed, {counts['skipped']} skipped"
+
+
+def execution_rows(report: Mapping[str, Any]) -> list[Row]:
+    """One row per command (or per finding when nothing ran)."""
+    rows: list[Row] = []
+    for run in report["runs"]:
+        base = {"#": run["finding_id"], "Outcome": humanize(run["outcome"])}
+        if not run["steps"]:
+            rows.append({**base, "Step": run["message"], "Command": "", "Exit code": None, "Output": ""})
+        rows.extend(
+            {**base, "Step": step["title"], "Command": step["command"], "Exit code": step["exit_code"],
+             "Output": step["output"].strip()}
+            for step in run["steps"]
+        )  # fmt: skip
+    return rows
+
+
+def execution_problems(report: Mapping[str, Any]) -> list[str]:
+    """`#12: stopped at 'Delete the volume' (exit code 255) …` for each finding that did not run cleanly."""
+    return [f"#{run['finding_id']}: {run['message']}" for run in report["runs"] if run["outcome"] in PROBLEM_OUTCOMES]

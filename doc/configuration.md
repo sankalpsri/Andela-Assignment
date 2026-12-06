@@ -50,7 +50,19 @@ Settings fields have **no defaults in code**. A missing or invalid value stops s
 
 `config/remediation_templates.yaml` holds `backup_name_template` (`cco-finding-${finding_id}`), `region_patterns` per provider, and one generator per (provider, resource type): `id_pattern` (must fully match the resource ID; named groups become variables) and `steps` (`title`, `cli`, `sdk`, `destructive`, `commented`, `min_confidence`). Unknown placeholders or duplicate generators stop startup. See [features/remediation.md](features/remediation.md).
 
+## Command execution (`execution.*`, ADR 0004)
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `EXECUTION__ENABLED` | bool | `true` | `false` refuses every run of `POST /remediation/execute` |
+| `EXECUTION__CONFIRM_PHRASE` | str (1–64) | `EXECUTE` | Phrase a live run must carry (`confirm`); keep equal to `DASHBOARD_EXECUTE_CONFIRM_PHRASE` |
+| `EXECUTION__ALLOWED_PROGRAMS` | set of str | `[aws, az]` | The only programs a generated command may start |
+| `EXECUTION__TIMEOUT_S` | float > 0 | `300` | Timeout of each command (seconds) |
+| `EXECUTION__OUTPUT_MAX_CHARS` | int > 0 | `4000` | Tail of each command's output returned to the caller (never logged) |
+| `EXECUTION__MAX_FINDINGS` | int > 0 | `200` | Findings per request |
+
 ## Rules (`rules.*`)
+Every rule's numeric parameters and its on/off state can be changed from the dashboard's **Rules** page (`PUT /api/v1/rules/{rule_id}`). The changes are stored in the `rule_overrides` table and applied on top of these defaults from the next analysis run; **Reset to defaults** removes them.
+
 Patterns are Python regular expressions (`re.search`). "Per provider" values are maps keyed by `aws` / `azure`; a provider without an entry gets no opinion from that strategy. See [features/rule-engine.md](features/rule-engine.md).
 
 | Key (env name) | Type | Default | Description |
@@ -128,6 +140,10 @@ The dashboard has its own settings, because it is a separate process that only t
 | `DASHBOARD_PAGE_SIZE` | int 1–200 | `25` | Findings per page |
 | `DASHBOARD_MAX_UPLOAD_MB` | int > 0 | `50` | Per-file limit in the upload widget; keep it equal to the API's `INGESTION__MAX_UPLOAD_MB` so oversized files are refused before uploading |
 | `DASHBOARD_RESOURCE_ID_DISPLAY_LEN` | int 8–1024 | `32` | Longer resource IDs are shortened in the findings table (last path segment, `…` prefix); the details show the full ID |
+| `DASHBOARD_EXECUTE_CONFIRM_PHRASE` | str (1–64) | `EXECUTE` | Phrase typed to confirm a live run on the Scripts page; keep equal to the API's `EXECUTION__CONFIRM_PHRASE` |
+| `DASHBOARD_EXECUTE_DRY_RUN_DEFAULT` | bool | `true` | The Scripts page's **Dry run** box starts ticked |
+| `DASHBOARD_TIMEOUT__EXECUTE_READ_S` | float > 0 | `3600` | Read timeout of **Execute** (each command may take up to `EXECUTION__TIMEOUT_S` on the API) |
+| `labels.params` | map parameter → name | `cpu_threshold_pct: CPU threshold (%)`, … | Names of rule parameters on the Rules page (`DASHBOARD_LABELS__PARAMS`) |
 | `DASHBOARD_DAYS_PER_MONTH` | int 1–31 | `30` | Turns the billing period's spend into a monthly average for the Overview headline ("N% of average monthly spend"). Keep it equal to the API's `RULES__DAYS_PER_MONTH` |
 | `DASHBOARD_RECENT_UPLOADS` | int 1–200 | `10` | Uploads listed under **Recent uploads** |
 | `DASHBOARD_ANALYSE_AFTER_IMPORT` | bool | `true` | Default of the "Run the analysis after importing" checkbox |

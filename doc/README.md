@@ -29,3 +29,5 @@ Add a row here for each new feature doc.
 | Dashboard (Streamlit) | [features/dashboard.md](features/dashboard.md) | Done |
 | Quality gates and docs sweep | [features/quality-gates.md](features/quality-gates.md) | Done |
 | Cloud billing sync (manual, AWS S3 / Azure Cost Details) | [features/cloud-sync.md](features/cloud-sync.md) | Done |
+| Rule customization (Rules page) | [features/rule-customization.md](features/rule-customization.md) | Done |
+| Execute approved remediation (Scripts page) | [features/remediation-execution.md](features/remediation-execution.md) | Done |

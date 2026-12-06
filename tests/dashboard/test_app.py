@@ -6,7 +6,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from dashboard.api_client import ApiError
-from dashboard.shell import API_SLOT, DATA_SLOT, NAV_SLOT, SYNC_SLOT
+from dashboard.shell import API_SLOT, DATA_SLOT, NAV_SLOT, RULES_SLOT, SYNC_SLOT
 from tests.dashboard.fakes import APPROVED, SUMMARY, FakeApi
 
 APP = Path(__file__).resolve().parents[2] / "dashboard" / "app.py"
@@ -15,7 +15,7 @@ TIMEOUT_S = 30  # first run imports Streamlit and the pages
 
 def _open(page: str, api: FakeApi) -> AppTest:
     app = AppTest.from_file(str(APP), default_timeout=TIMEOUT_S)
-    for slot in (API_SLOT, DATA_SLOT, SYNC_SLOT):
+    for slot in (API_SLOT, DATA_SLOT, SYNC_SLOT, RULES_SLOT):
         app.session_state[slot] = api  # FakeApi fakes every client
     app.session_state[NAV_SLOT] = page.lower()
     app.run()
@@ -30,13 +30,13 @@ def _texts(elements: object) -> list[str]:
 
 def test_without_a_requested_page_the_overview_opens() -> None:
     app = AppTest.from_file(str(APP), default_timeout=TIMEOUT_S)
-    for slot in (API_SLOT, DATA_SLOT, SYNC_SLOT):
+    for slot in (API_SLOT, DATA_SLOT, SYNC_SLOT, RULES_SLOT):
         app.session_state[slot] = FakeApi()
     app.run()
     assert app.title[0].value == "Overview"
 
 
-@pytest.mark.parametrize("page", ["Overview", "Upload", "Findings", "Scripts"])
+@pytest.mark.parametrize("page", ["Overview", "Upload", "Findings", "Scripts", "Rules"])
 def test_every_page_has_its_own_url_path(page: str) -> None:
     _open(page, FakeApi())
 
@@ -51,7 +51,7 @@ def test_sidebar_shows_the_api_status() -> None:
 def test_menu_counts_come_from_the_summary_and_survive_an_api_error() -> None:
     from dashboard import shell
 
-    assert [spec.count_status for spec in shell.PAGES] == [None, None, "open", "approved"]
+    assert [spec.count_status for spec in shell.PAGES] == [None, None, "open", "approved", None]
     api = FakeApi()
     api.errors["summary"] = ApiError("down")
     _open("Upload", api)  # the menu falls back to plain titles; the page still renders

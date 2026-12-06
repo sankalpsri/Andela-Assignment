@@ -213,7 +213,7 @@ def _detail(ctx: PageContext, item: Item, names: FindingLabels) -> None:
         for line in finding["evidence"]:
             st.markdown(f"- {line}")
         _single_actions(ctx, finding)
-    with st.expander("Remediation steps (generated only, never run)"):
+    with st.expander("Remediation steps (run them from the Scripts page once approved)"):
         _remediation(ctx, finding["id"])
     with st.expander("Audit trail"):
         st.dataframe(presenters.audit_rows(detail["audit"]), hide_index=True)

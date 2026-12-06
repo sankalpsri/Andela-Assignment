@@ -32,6 +32,7 @@ class TimeoutSettings(_Group):
     connect_s: float = Field(gt=0)
     read_s: float = Field(gt=0)
     sync_read_s: float = Field(gt=0)
+    execute_read_s: float = Field(gt=0)
 
 
 class RetrySettings(_Group):
@@ -43,11 +44,12 @@ class RetrySettings(_Group):
 
 
 class LabelSettings(_Group):
-    """Display names for API values (rule IDs, providers, export formats, resource types)."""
+    """Display names for API values (rule IDs, providers, export formats, rule parameters, resource types)."""
 
     rules: dict[str, str]
     providers: dict[str, str]
     formats: dict[str, str]
+    params: dict[str, str]
     resource_types: dict[str, str]
 
 
@@ -93,6 +95,8 @@ class DashboardSettings(BaseSettings):
     analyse_after_import: bool
     max_upload_mb: int = Field(gt=0, le=10_000)
     resource_id_display_len: int = Field(ge=8, le=1024)
+    execute_confirm_phrase: str = Field(min_length=1, max_length=64)
+    execute_dry_run_default: bool
     labels: LabelSettings
     badge_colors: BadgeColorSettings
     logging: DashboardLoggingSettings
