@@ -1,5 +1,6 @@
 """What every page receives: the API (as a Protocol, so tests can fake it), settings and the actor."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -8,7 +9,11 @@ from dashboard.config import DashboardSettings
 
 
 class DashboardApi(Protocol):
-    """The API calls the pages use (implemented by `ApiClient`)."""
+    """The review calls the pages use (implemented by `ApiClient`)."""
+
+    def health(self) -> Json:
+        """Liveness of the API."""
+        ...
 
     def summary(self) -> Json:
         """Savings summary."""
@@ -26,20 +31,28 @@ class DashboardApi(Protocol):
         """Generated steps for a finding."""
         ...
 
-    def run_analysis(self) -> Json:
-        """Run the rule engine."""
-        ...
-
     def script(self, script_format: str) -> DownloadedScript:
         """Remediation script for approved findings."""
         ...
 
-    def upload(self, filename: str, content: bytes, kind: str, provider: str | None) -> Json:
-        """Upload an export file."""
-        ...
-
     def act(self, finding_id: int, action: str, actor: str, note: str | None) -> Json:
         """Approve, ignore or reopen a finding."""
+        ...
+
+
+class DataApi(Protocol):
+    """Uploads and the analysis run (implemented by `DataClient`)."""
+
+    def upload(self, filename: str, content: bytes, kind: str | None, provider: str | None) -> Json:
+        """Upload an export file (kind and provider detected when None)."""
+        ...
+
+    def list_uploads(self, limit: int) -> Json:
+        """The newest uploads."""
+        ...
+
+    def run_analysis(self) -> Json:
+        """Run the rule engine."""
         ...
 
 
@@ -60,6 +73,8 @@ class PageContext:
     """Dependencies of a page."""
 
     api: DashboardApi
+    data: DataApi
     sync: SyncApi
     settings: DashboardSettings
     actor: str
+    navigate: Callable[[str], None]  # switch to another page by key (`overview`, `upload`, `findings`, `scripts`)

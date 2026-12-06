@@ -29,6 +29,13 @@ FILTER_DEFAULTS: dict[str, str | float] = {
 type Item = Mapping[str, Any]  # reason: one finding as returned by the API
 
 
+def request_filters(**choices: str) -> None:
+    """Preset the filters (`provider`, `rule`, `status`, `confidence`) before navigating to this page."""
+    _clear_filters()
+    for name, value in choices.items():
+        st.session_state[f"filter_{name}"] = value
+
+
 def table_key() -> str:
     """Widget key of the findings table (changes whenever the selection must be cleared)."""
     return f"findings_table_{st.session_state.get(TABLE_VERSION_KEY, 0)}"

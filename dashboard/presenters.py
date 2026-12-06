@@ -18,6 +18,7 @@ BREAKDOWN_DIMENSIONS = ("rule", "provider", "region")
 ANY = "(any)"  # filter choice meaning "no filter"
 ACTION_PAST = {"approve": "Approved", "ignore": "Ignored", "reopen": "Reopened"}  # one per API action
 ELLIPSIS = "…"
+SCRIPT_FORMAT_LABELS = {"sh": "Bash script (.sh)", "py": "Python script (.py)"}  # one per script format
 
 type Row = dict[str, Any]  # reason: one table row of mixed display values
 
@@ -116,6 +117,7 @@ def breakdown_chart(
         dimension: [label(group["key"], names) if names is not None else group["key"] or "(none)" for group in groups],
         "Monthly savings": [float(to_decimal(group["monthly_savings"])) for group in groups],
         "findings": [group["findings"] for group in groups],
+        "key": [group["key"] for group in groups],
     }
 
 
@@ -229,15 +231,6 @@ def finding_filters(choices: Mapping[str, str], min_savings: float) -> dict[str,
     return {**filters, "min_savings": min_savings} if min_savings > 0 else filters
 
 
-def upload_summary(report: Mapping[str, Any]) -> str:
-    """One line describing an upload report."""
-    upload = report["upload"]
-    return (
-        f"{upload['filename']}: {report['source_format']} ({upload['kind']}) — "
-        f"{report['accepted_rows']} accepted, {report['skipped_rows']} skipped, {report['rejected_rows']} rejected"
-    )
-
-
 def analysis_summary(report: Mapping[str, Any]) -> str:
     """One line describing an analysis run."""
     return (
@@ -283,3 +276,140 @@ def sync_summary(report: Mapping[str, Any]) -> str:
 def sync_errors(report: Mapping[str, Any]) -> list[str]:
     """`<source>: <error>` for each source that failed."""
     return [f"{source['source']}: {source['error']}" for source in report["sources"] if source.get("error")]
+
+
+def nav_title(title: str, count: int | None) -> str:
+    """Menu label with a count when there is one: `Findings (12)`."""
+    return f"{title} ({count})" if count else title
+
+
+def _period_days(block: Mapping[str, Any]) -> int:
+    start, end = _parse(block.get("period_start")), _parse(block.get("period_end"))
+    return (end - start).days + 1 if start and end and end >= start else 0
+
+
+def savings_headline(block: Mapping[str, Any], days_per_month: int) -> tuple[str, str]:
+    """Headline and its context line.
+
+    `You could save 209.44 USD/month` and `14% of average monthly spend (2,279.31 USD over 120 days)`.
+    """
+    currency = block["currency"]
+    potential, spend = to_decimal(block["potential_monthly_savings"]), to_decimal(block["total_spend"])
+    headline = f"You could save {money(potential, currency)}/month"
+    days = _period_days(block)
+    if not days or not spend:
+        return headline, f"Total spend {money(spend, currency)}"
+    monthly_spend = spend / days * days_per_month
+    share = potential / monthly_spend * 100
+    return headline, f"{share:.0f}% of average monthly spend ({money(spend, currency)} over {days} days)"
+
+
+def approved_progress(block: Mapping[str, Any]) -> tuple[float, str]:
+    """Share of the potential savings already approved (0–1) and its label."""
+    currency = block["currency"]
+    approved, potential = to_decimal(block["approved_monthly_savings"]), to_decimal(block["potential_monthly_savings"])
+    ratio = float(min(approved / potential, Decimal(1))) if potential else 0.0
+    return ratio, f"Approved so far: {money(approved, currency)} of {money(potential, currency)} per month"
+
+
+@dataclass(frozen=True, slots=True)
+class NextStep:
+    """What the user should do next, and the page that does it."""
+
+    message: str
+    button: str
+    page: str
+    status_filter: str | None
+
+
+def next_step(counts: Mapping[str, int]) -> NextStep | None:
+    """Review open findings first, then export approved ones; nothing when both are done."""
+    open_count, approved = counts.get("open", 0), counts.get("approved", 0)
+    if open_count:
+        noun = "finding is" if open_count == 1 else "findings are"
+        return NextStep(f"{open_count} {noun} waiting for review.", "Review now", "findings", "open")
+    if approved:
+        noun = "finding is" if approved == 1 else "findings are"
+        return NextStep(f"{approved} approved {noun} ready to export.", "Get the script", "scripts", None)
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class FileResult:
+    """The outcome of importing one file: the API's report, or its error message."""
+
+    name: str
+    report: Mapping[str, Any] | None
+    error: str | None
+
+
+def import_rows(results: Sequence[FileResult], providers: Mapping[str, str], formats: Mapping[str, str]) -> list[Row]:
+    """One row per imported file: what it was recognised as and how many rows were kept."""
+    rows: list[Row] = []
+    for result in results:
+        report = result.report or {}
+        upload = report.get("upload", {})
+        recognised = (
+            f"{label(report['source_format'], formats)} · {humanize(upload['kind'])} · "
+            f"{label(upload.get('provider'), providers)}"
+            if report
+            else ""
+        )
+        rows.append({
+            "File": result.name,
+            "Result": "Imported" if report else "Failed",
+            "Recognised as": recognised,
+            "Accepted": report.get("accepted_rows", 0),
+            "Skipped": report.get("skipped_rows", 0),
+            "Rejected": report.get("rejected_rows", 0),
+            "Problem": result.error or "",
+        })  # fmt: skip
+    return rows
+
+
+def import_summary(results: Sequence[FileResult]) -> str:
+    """One line such as `2 files imported, 1 failed.`."""
+    imported = sum(1 for result in results if result.report)
+    failed = len(results) - imported
+    text = f"{imported} file{'s' * (imported != 1)} imported"
+    return f"{text}, {failed} failed." if failed else f"{text}."
+
+
+def upload_history_rows(items: Sequence[Mapping[str, Any]], providers: Mapping[str, str]) -> list[Row]:
+    """Recent uploads, newest first."""
+    return [
+        {
+            "Uploaded": display_time(item["uploaded_at"]),
+            "File": item["filename"],
+            "Kind": humanize(item["kind"]),
+            "Provider": label(item.get("provider"), providers),
+            "Rows": item["row_count"],
+            "Rejected": item["rejected_rows"],
+        }
+        for item in items
+    ]
+
+
+def approved_overview(summary: Mapping[str, Any]) -> str | None:
+    """`3 approved findings · 37.10 USD/month` (one amount per currency); None when nothing is approved."""
+    count = summary.get("findings_by_status", {}).get("approved", 0)
+    if not count:
+        return None
+    amounts = [
+        f"{money(block['approved_monthly_savings'], block['currency'])}/month"
+        for block in summary.get("currencies", [])
+    ]
+    noun = "finding" if count == 1 else "findings"
+    return " · ".join([f"{count} approved {noun}", *amounts])
+
+
+def export_rows(items: Sequence[Mapping[str, Any]], names: FindingLabels) -> list[Row]:
+    """Approved findings that go into the script."""
+    return [
+        {
+            "Finding": finding_title(item, names),
+            "Savings / month": money(item["est_monthly_savings"], item.get("currency")),
+            "Region": item.get("region") or "",
+        }
+        for item in items
+    ]

@@ -81,6 +81,24 @@ SYNC_REPORT: Json = {
     ],
 }
 AWS_SOURCE: Json = {"name": "aws_s3_cur", "provider": "aws"}
+UPLOAD: Json = {
+    "id": 1,
+    "provider": "aws",
+    "kind": "billing",
+    "filename": "aws_billing.csv",
+    "file_sha256": "ab" * 32,
+    "row_count": 120,
+    "rejected_rows": 0,
+    "uploaded_at": "2026-12-06T09:30:00Z",
+}
+UPLOAD_REPORT: Json = {
+    "upload": UPLOAD,
+    "source_format": "aws_cur_legacy",
+    "accepted_rows": 120,
+    "skipped_rows": 2,
+    "rejected_rows": 0,
+    "rejected_samples": [],
+}
 
 
 class FakeApi:
@@ -94,11 +112,20 @@ class FakeApi:
         self.findings = [FINDING] if findings is None else findings
         self.summary_body = SUMMARY if summary is None else summary
         self.sources = sources or []
+        self.uploads: list[Json] = [UPLOAD]
 
     def _record(self, method: str, *args: Any) -> None:  # reason: as above
         self.calls.append((method, *args))
         if method in self.errors:
             raise self.errors[method]
+
+    def health(self) -> Json:
+        self._record("health")
+        return {"status": "ok"}
+
+    def list_uploads(self, limit: int) -> Json:
+        self._record("list_uploads", limit)
+        return {"items": self.uploads[:limit], "total": len(self.uploads), "limit": limit, "offset": 0}
 
     def summary(self) -> Json:
         self._record("summary")
@@ -144,9 +171,9 @@ class FakeApi:
         content = b"#!/usr/bin/env bash\necho dry-run\n"
         return DownloadedScript(f"cco-remediation.{script_format}", "text/plain", content)
 
-    def upload(self, filename: str, content: bytes, kind: str, provider: str | None) -> Json:
+    def upload(self, filename: str, content: bytes, kind: str | None, provider: str | None) -> Json:
         self._record("upload", filename, kind, provider)
-        return {}
+        return UPLOAD_REPORT
 
     def act(self, finding_id: int, action: str, actor: str, note: str | None) -> Json:
         self._record("act", finding_id, action, actor, note)

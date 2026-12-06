@@ -43,10 +43,11 @@ class RetrySettings(_Group):
 
 
 class LabelSettings(_Group):
-    """Display names for API values (rule IDs, providers, resource types)."""
+    """Display names for API values (rule IDs, providers, export formats, resource types)."""
 
     rules: dict[str, str]
     providers: dict[str, str]
+    formats: dict[str, str]
     resource_types: dict[str, str]
 
 
@@ -87,6 +88,9 @@ class DashboardSettings(BaseSettings):
     actor_header: str
     actor: str | None = Field(pattern=r"^[A-Za-z0-9._@ -]{1,128}$")
     page_size: int = Field(gt=0, le=200)
+    days_per_month: int = Field(gt=0, le=31)
+    recent_uploads: int = Field(gt=0, le=200)
+    analyse_after_import: bool
     max_upload_mb: int = Field(gt=0, le=10_000)
     resource_id_display_len: int = Field(ge=8, le=1024)
     labels: LabelSettings

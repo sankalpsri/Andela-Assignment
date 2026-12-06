@@ -128,6 +128,10 @@ The dashboard has its own settings, because it is a separate process that only t
 | `DASHBOARD_PAGE_SIZE` | int 1–200 | `25` | Findings per page |
 | `DASHBOARD_MAX_UPLOAD_MB` | int > 0 | `50` | Per-file limit in the upload widget; keep it equal to the API's `INGESTION__MAX_UPLOAD_MB` so oversized files are refused before uploading |
 | `DASHBOARD_RESOURCE_ID_DISPLAY_LEN` | int 8–1024 | `32` | Longer resource IDs are shortened in the findings table (last path segment, `…` prefix); the details show the full ID |
+| `DASHBOARD_DAYS_PER_MONTH` | int 1–31 | `30` | Turns the billing period's spend into a monthly average for the Overview headline ("N% of average monthly spend"). Keep it equal to the API's `RULES__DAYS_PER_MONTH` |
+| `DASHBOARD_RECENT_UPLOADS` | int 1–200 | `10` | Uploads listed under **Recent uploads** |
+| `DASHBOARD_ANALYSE_AFTER_IMPORT` | bool | `true` | Default of the "Run the analysis after importing" checkbox |
+| `labels.formats` | map format → name | `aws_cur_legacy: AWS Cost and Usage Report (legacy)`, … | Names of the detected export formats in the import table (`DASHBOARD_LABELS__FORMATS`) |
 | `labels.rules` | map rule id → name | `idle_vm: Idle VM`, … | Display names of rules (filter, table, charts). Rules missing here are shown humanized (`new_rule` → `New rule`) and are not in the Rule filter |
 | `labels.providers` | map → name | `aws: AWS`, `azure: Azure` | Display names of providers |
 | `labels.resource_types` | map → name | `vm: VM`, `public_ip: Public IP`, … | Display names of resource types |
@@ -141,6 +145,13 @@ The dashboard has its own settings, because it is a separate process that only t
 | `DASHBOARD_RETRY__MAX_ATTEMPTS` | int 1–10 | `3` | Attempts for idempotent calls (GETs, run analysis). Uploads and status changes are never retried |
 | `DASHBOARD_RETRY__BACKOFF_BASE_S` | float > 0 | `0.5` | Exponential backoff multiplier, also the jitter |
 | `DASHBOARD_RETRY__BACKOFF_MAX_S` | float > 0 | `5` | Longest wait between attempts |
+
+### Streamlit (`.streamlit/config.toml`)
+Read by Streamlit itself when the dashboard is started from the project root.
+| Key | Value | Why |
+|---|---|---|
+| `client.toolbarMode` | `viewer` | Hides Deploy and the developer menu |
+| `browser.gatherUsageStats` | `false` | No usage telemetry is sent |
 
 ## Dependencies
 `pyproject.toml` and `uv.lock` (managed with uv) are the source of truth. The pinned `requirements*.txt` files are generated, not hand-edited:

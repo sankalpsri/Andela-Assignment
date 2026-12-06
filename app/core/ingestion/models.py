@@ -13,7 +13,7 @@ class UploadRequest:
 
     filename: str
     content: bytes
-    kind: UploadKind
+    kind: UploadKind | None  # None: detected from the file's columns
     provider: Provider | None
 
 

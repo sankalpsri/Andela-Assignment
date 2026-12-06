@@ -36,7 +36,7 @@ def create_upload(
     service: ServiceDep,
     settings: Annotated[Settings, Depends(get_app_settings)],
     file: Annotated[UploadFile, File(description="CSV or JSON export")],
-    kind: Annotated[UploadKind, Form()],
+    kind: Annotated[UploadKind | None, Form(description="Optional; detected from the file's columns")] = None,
     provider: Annotated[Provider | None, Form(description="Optional; auto-detected from the file")] = None,
 ) -> UploadReportRead:
     """Detect the format, normalize and store the rows; report accepted / skipped / rejected rows."""

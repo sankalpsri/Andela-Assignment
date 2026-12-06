@@ -1,7 +1,8 @@
-"""The Upload page's "Sync from cloud" section: hidden unless the API reports a configured source."""
+"""The Upload page's "Sync from cloud" section: setup steps until the API reports a configured source."""
 
 from dashboard import presenters
 from dashboard.api_client import ApiError
+from dashboard.views.upload import SYNC_SETUP
 from tests.dashboard.fakes import AWS_SOURCE, SYNC_REPORT, FakeApi
 from tests.dashboard.test_app import _open
 
@@ -10,19 +11,22 @@ def _subheaders(app: object) -> list[str]:
     return [element.value for element in app.subheader]  # type: ignore[attr-defined]
 
 
-def test_hidden_when_no_source_is_configured() -> None:
+def test_setup_steps_and_a_disabled_button_when_no_source_is_configured() -> None:
     api = FakeApi()
     app = _open("Upload", api)
-    assert "Sync from cloud" not in _subheaders(app)
+    assert "Sync from cloud" in _subheaders(app)
     assert ("sync_sources",) in api.calls
-    assert [button.key for button in app.button if button.key == "sync_now"] == []
+    assert any(info.value == SYNC_SETUP for info in app.info)
+    assert app.button(key="sync_now").disabled
 
 
-def test_hidden_when_the_api_cannot_say() -> None:
+def test_status_unavailable_when_the_api_cannot_say() -> None:
     api = FakeApi(sources=[AWS_SOURCE])
     api.errors["sync_sources"] = ApiError("Cannot reach the API. Is it running?")
     app = _open("Upload", api)
-    assert "Sync from cloud" not in _subheaders(app)
+    assert "Sync from cloud" in _subheaders(app)
+    assert any("unavailable" in caption.value for caption in app.caption)
+    assert [button.key for button in app.button if button.key == "sync_now"] == []
     assert not app.error  # the rest of the page still works
 
 

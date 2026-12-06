@@ -128,7 +128,7 @@ class _Transport:
 
 
 class ApiClient:
-    """Typed wrapper around the findings, upload, analysis and script endpoints."""
+    """Typed wrapper around the review endpoints: health, summary, findings, remediation and scripts."""
 
     def __init__(self, http: httpx2.Client, prefix: str, retry: RetrySettings, actor_header: str) -> None:
         self._http = http
@@ -143,6 +143,10 @@ class ApiClient:
     def close(self) -> None:
         """Release the connection pool."""
         self._http.close()
+
+    def health(self) -> Json:
+        """`GET /health`. Not retried: the status indicator should answer fast."""
+        return self._transport.json("GET", "/health", is_retryable=False)
 
     # --- idempotent calls: retried on transient errors ----------------------------------------
     def summary(self) -> Json:
@@ -162,10 +166,6 @@ class ApiClient:
         """`GET /findings/{id}/remediation`."""
         return self._transport.json("GET", f"/findings/{finding_id}/remediation", is_retryable=True)
 
-    def run_analysis(self) -> Json:
-        """`POST /analysis/run` (idempotent: findings are upserted)."""
-        return self._transport.json("POST", "/analysis/run", is_retryable=True)
-
     def script(self, script_format: str) -> DownloadedScript:
         """`GET /remediation/script` as a downloadable file."""
         params = {"format": script_format}
@@ -175,18 +175,38 @@ class ApiClient:
         return DownloadedScript(filename, response.headers.get("content-type", ""), response.content)
 
     # --- non-idempotent calls: never retried ------------------------------------------------------
-    def upload(self, filename: str, content: bytes, kind: str, provider: str | None) -> Json:
-        """`POST /uploads` (a retry would hit the duplicate guard, so none)."""
-        data = {"kind": kind, **({"provider": provider} if provider else {})}
-        files = {"file": (filename, content)}
-        return self._transport.json("POST", "/uploads", is_retryable=False, data=data, files=files)
-
     def act(self, finding_id: int, action: str, actor: str, note: str | None) -> Json:
         """`POST /findings/{id}/{action}` → `{finding, audit}` (a retry would be a 409, so none)."""
         body = {"note": note} if note else None
         headers = {self._actor_header: actor}
         path = f"/findings/{finding_id}/{action}"
         return self._transport.json("POST", path, is_retryable=False, json=body, headers=headers)
+
+
+class DataClient:
+    """The data endpoints: uploads and the analysis run."""
+
+    def __init__(self, http: httpx2.Client, prefix: str, retry: RetrySettings) -> None:
+        self._transport = _Transport(http, prefix, retry)
+
+    @classmethod
+    def from_settings(cls, settings: DashboardSettings, http: httpx2.Client) -> "DataClient":
+        """Client over the shared connection pool."""
+        return cls(http, settings.api_prefix, settings.retry)
+
+    def upload(self, filename: str, content: bytes, kind: str | None, provider: str | None) -> Json:
+        """`POST /uploads`; kind and provider are detected when omitted. Not retried (duplicate guard)."""
+        data = {key: value for key, value in (("kind", kind), ("provider", provider)) if value}
+        files = {"file": (filename, content)}
+        return self._transport.json("POST", "/uploads", is_retryable=False, data=data, files=files)
+
+    def list_uploads(self, limit: int) -> Json:
+        """`GET /uploads`: the newest uploads first."""
+        return self._transport.json("GET", "/uploads", is_retryable=True, params={"limit": limit, "offset": 0})
+
+    def run_analysis(self) -> Json:
+        """`POST /analysis/run` (idempotent: findings are upserted)."""
+        return self._transport.json("POST", "/analysis/run", is_retryable=True)
 
 
 class SyncClient:

@@ -1,0 +1,6 @@
+# Streamlit runtime options for the dashboard (read from the project root by `streamlit run`).
+[client]
+toolbarMode = "viewer"          # hide the Deploy button and developer menu items
+
+[browser]
+gatherUsageStats = false        # no telemetry to Streamlit

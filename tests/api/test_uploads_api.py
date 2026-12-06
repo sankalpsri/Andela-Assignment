@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.api.main import create_app
@@ -63,3 +64,29 @@ def test_list_get_and_pagination_limits(client: TestClient, settings: Settings) 
 def test_missing_kind_is_422(client: TestClient, settings: Settings) -> None:
     response = client.post(f"{settings.api_v1_prefix}/uploads", files={"file": ("m.csv", b"a")})
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("aws_billing.csv", "billing"),
+        ("aws_billing.json", "billing"),
+        ("azure_billing.csv", "billing"),
+        ("azure_billing.json", "billing"),
+        ("aws_inventory.json", "inventory"),
+        ("azure_inventory.json", "inventory"),
+        ("metrics.csv", "metrics"),
+    ],
+)
+def test_kind_is_detected_when_not_given(client: TestClient, settings: Settings, name: str, kind: str) -> None:
+    files = {"file": (name, (SAMPLE_DIR / name).read_bytes())}
+    response = client.post(f"{settings.api_v1_prefix}/uploads", files=files)
+    assert response.status_code == 201, response.text
+    assert response.json()["upload"]["kind"] == kind
+
+
+def test_unknown_columns_without_kind_name_all_kinds(client: TestClient, settings: Settings) -> None:
+    files = {"file": ("x.csv", b"foo,bar\n1,2\n")}
+    response = client.post(f"{settings.api_v1_prefix}/uploads", files=files)
+    assert response.status_code == 422
+    assert "billing, inventory or metrics" in response.json()["detail"]

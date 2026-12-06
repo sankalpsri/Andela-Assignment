@@ -61,4 +61,5 @@ def _cost_evidence(profile: ResourceProfile, savings: Decimal) -> str:
     if profile.currency is None:
         return "No billing data: savings unknown"
     currency = profile.currency
-    return f"Average cost {profile.avg_daily_cost:.4f} {currency}/day, about {savings:.2f} {currency}/month"
+    daily, monthly = f"{profile.avg_daily_cost:,.2f}", f"{savings:,.2f}"  # money shown to the cent
+    return f"Average cost {daily} {currency}/day, about {monthly} {currency}/month"

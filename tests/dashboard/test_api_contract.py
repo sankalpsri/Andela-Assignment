@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.config.settings import Settings
 from dashboard import presenters
-from dashboard.api_client import ApiClient, ApiError, SyncClient
+from dashboard.api_client import ApiClient, ApiError, DataClient, SyncClient
 from dashboard.config import RetrySettings
 from tests.conftest import SAMPLE_DIR, SAMPLE_UPLOADS
 
@@ -20,11 +20,19 @@ def api(client: TestClient, settings: Settings) -> ApiClient:
     return ApiClient(client, settings.api_v1_prefix, NO_RETRY, settings.http.actor_header)
 
 
-def test_full_review_flow_through_the_dashboard_client(api: ApiClient) -> None:
+@pytest.fixture
+def data(client: TestClient, settings: Settings) -> DataClient:
+    return DataClient(client, settings.api_v1_prefix, NO_RETRY)
+
+
+def test_full_review_flow_through_the_dashboard_client(api: ApiClient, data: DataClient) -> None:
     for name, kind in SAMPLE_UPLOADS:
-        report = api.upload(name, (SAMPLE_DIR / name).read_bytes(), kind, None)
-        assert presenters.upload_summary(report).startswith(name)
-    assert api.run_analysis()["findings_total"] == 13
+        report = data.upload(name, (SAMPLE_DIR / name).read_bytes(), None, None)  # kind and provider detected
+        (row,) = presenters.import_rows([presenters.FileResult(name, report, None)], {}, {})
+        assert (row["File"], row["Result"], report["upload"]["kind"]) == (name, "Imported", kind)
+    assert data.list_uploads(2)["total"] == len(SAMPLE_UPLOADS)
+    assert data.run_analysis()["findings_total"] == 13
+    assert api.health()["status"] == "ok"
 
     with pytest.raises(ApiError) as nothing_approved:
         api.script("sh")

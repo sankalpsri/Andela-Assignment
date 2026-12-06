@@ -8,6 +8,9 @@ api_key_header: X-API-Key
 actor_header: X-Actor
 actor: null                      # pre-fills "Acting as"; null = each reviewer types their name (recorded in the audit trail)
 page_size: 25
+days_per_month: 30               # for "% of monthly spend"; keep equal to the API's RULES__DAYS_PER_MONTH
+recent_uploads: 10               # uploads listed on the Upload page
+analyse_after_import: true       # default of "Run the analysis after importing"
 max_upload_mb: 50                # per file; keep equal to the API's INGESTION__MAX_UPLOAD_MB
 resource_id_display_len: 32      # longer resource IDs are shortened in the findings table (full ID in the details)
 labels:                          # display names; unknown values are shown humanized (idle_vm -> Idle vm)
@@ -19,6 +22,14 @@ labels:                          # display names; unknown values are shown human
   providers:
     aws: AWS
     azure: Azure
+  formats:                       # detected export formats (config/ingestion_schemas.yaml names)
+    aws_cur_legacy: AWS Cost and Usage Report (legacy)
+    aws_cur_2: AWS CUR 2.0 / Data Export
+    azure_cost_details_csv: Azure cost details (CSV)
+    azure_usage_details_json: Azure usage details (JSON)
+    aws_describe_volumes: AWS describe-volumes
+    azure_disk_list: Azure az disk list
+    metrics_generic: Metrics
   resource_types:
     disk: Disk
     vm: VM

@@ -6,7 +6,7 @@ Base path: `/api/v1`. When `SECURITY__API_KEY` is set, every route except `/heal
 | Method | Path | Description | Feature doc |
 |---|---|---|---|
 | GET | `/api/v1/health` | Liveness: `{status, app, version, environment}`, no I/O | n/a |
-| POST | `/api/v1/uploads` | Multipart: `file` (`.csv`/`.json`, optionally `.gz`), `kind` (`billing`\|`inventory`\|`metrics`), optional `provider` (`aws`\|`azure`; checked against the detected format). Returns **201** with an upload report: `upload`, `source_format`, `accepted_rows`, `skipped_rows`, `rejected_rows`, `rejected_samples[{row_number, reason}]`. | [ingestion](features/ingestion.md) |
+| POST | `/api/v1/uploads` | Multipart: `file` (`.csv`/`.json`, optionally `.gz`), optional `kind` (`billing`\|`inventory`\|`metrics`; detected from the file's columns when omitted, 422 if they match more than one kind), optional `provider` (`aws`\|`azure`; checked against the detected format). Returns **201** with an upload report: `upload`, `source_format`, `accepted_rows`, `skipped_rows`, `rejected_rows`, `rejected_samples[{row_number, reason}]`. | [ingestion](features/ingestion.md) |
 | GET | `/api/v1/uploads?limit=&offset=` | Newest first. Returns `{items, total, limit, offset}`. `limit` ≤ `PAGINATION__MAX_LIMIT`. | [ingestion](features/ingestion.md) |
 | GET | `/api/v1/uploads/{id}` | One upload | [ingestion](features/ingestion.md) |
 

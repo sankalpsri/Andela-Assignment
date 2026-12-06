@@ -42,8 +42,10 @@ def test_breakdown_chart_sorts_by_savings_and_names_missing_keys() -> None:
         }
     }
     chart = presenters.breakdown_chart(block, "region")
-    assert chart == {"region": ["(none)", "eu"], "Monthly savings": [50.25, 5.0], "findings": [3, 1]}
-    assert presenters.breakdown_chart({}, "rule") == {"rule": [], "Monthly savings": [], "findings": []}
+    assert chart == {
+        "region": ["(none)", "eu"], "Monthly savings": [50.25, 5.0], "findings": [3, 1], "key": [None, "eu"]
+    }  # fmt: skip
+    assert presenters.breakdown_chart({}, "rule") == {"rule": [], "Monthly savings": [], "findings": [], "key": []}
     rules = {"breakdowns": {"rule": [{"key": "idle_vm", "findings": 1, "monthly_savings": "1"},
                                      {"key": "new_rule", "findings": 1, "monthly_savings": "0.5"}]}}  # fmt: skip
     assert presenters.breakdown_chart(rules, "rule", {"idle_vm": "Idle VM"})["rule"] == ["Idle VM", "New rule"]
@@ -137,16 +139,83 @@ def test_finding_filters_drop_any_and_blank_values() -> None:
     assert presenters.finding_filters({}, 2.5) == {"min_savings": 2.5}
 
 
-def test_upload_and_analysis_summaries() -> None:
+def test_analysis_summaries() -> None:
+    assert presenters.analysis_summary(ANALYSIS) == "Analysed 40 resources up to 2026-11-30: 13 findings"
+    assert presenters.analysis_rows(ANALYSIS) == [{"rule": "idle_vm", "high": 2, "suspected": 1}]
+
+
+def test_nav_title_shows_a_count_only_when_there_is_one() -> None:
+    assert presenters.nav_title("Findings", 12) == "Findings (12)"
+    assert presenters.nav_title("Findings", 0) == "Findings"
+    assert presenters.nav_title("Overview", None) == "Overview"
+
+
+def test_savings_headline_relates_savings_to_monthly_spend() -> None:
+    block = SUMMARY["currencies"][0]  # 1,234.50 USD over 61 days, 300 USD/month potential
+    headline, context = presenters.savings_headline(block, 30)
+    assert headline == "You could save 300.00 USD/month"
+    assert context == "49% of average monthly spend (1,234.50 USD over 61 days)"
+    undated = {**block, "period_start": None}
+    assert presenters.savings_headline(undated, 30)[1] == "Total spend 1,234.50 USD"
+
+
+def test_approved_progress_is_a_capped_share() -> None:
+    block = SUMMARY["currencies"][0]
+    assert presenters.approved_progress(block) == (0.235, "Approved so far: 70.50 USD of 300.00 USD per month")
+    assert presenters.approved_progress({**block, "potential_monthly_savings": "0"})[0] == 0.0
+    assert presenters.approved_progress({**block, "approved_monthly_savings": "999"})[0] == 1.0
+
+
+@pytest.mark.parametrize(
+    ("counts", "expected"),
+    [
+        ({"open": 1, "approved": 4}, ("1 finding is waiting for review.", "findings", "open")),
+        ({"open": 3}, ("3 findings are waiting for review.", "findings", "open")),
+        ({"approved": 1}, ("1 approved finding is ready to export.", "scripts", None)),
+        ({"approved": 2, "ignored": 1}, ("2 approved findings are ready to export.", "scripts", None)),
+    ],
+)
+def test_next_step_reviews_first_then_exports(counts: dict[str, int], expected: tuple[str, str, str | None]) -> None:
+    step = presenters.next_step(counts)
+    assert step is not None
+    assert (step.message, step.page, step.status_filter) == expected
+
+
+def test_no_next_step_when_everything_is_reviewed() -> None:
+    assert presenters.next_step({"ignored": 2}) is None
+
+
+def test_import_rows_and_summary() -> None:
     report = {
-        "upload": {"filename": "aws.csv", "kind": "billing"},
+        "upload": {"kind": "billing", "provider": "aws"},
         "source_format": "aws_cur_legacy",
         "accepted_rows": 10,
         "skipped_rows": 2,
         "rejected_rows": 1,
     }
-    assert presenters.upload_summary(report) == (
-        "aws.csv: aws_cur_legacy (billing) — 10 accepted, 2 skipped, 1 rejected"
-    )
-    assert presenters.analysis_summary(ANALYSIS) == "Analysed 40 resources up to 2026-11-30: 13 findings"
-    assert presenters.analysis_rows(ANALYSIS) == [{"rule": "idle_vm", "high": 2, "suspected": 1}]
+    results = [presenters.FileResult("a.csv", report, None), presenters.FileResult("b.csv", None, "Duplicate upload")]
+    rows = presenters.import_rows(results, {"aws": "AWS"}, {"aws_cur_legacy": "AWS CUR (legacy)"})
+    assert rows[0] == {
+        "File": "a.csv", "Result": "Imported", "Recognised as": "AWS CUR (legacy) · Billing · AWS",
+        "Accepted": 10, "Skipped": 2, "Rejected": 1, "Problem": "",
+    }  # fmt: skip
+    assert (rows[1]["Result"], rows[1]["Recognised as"], rows[1]["Problem"]) == ("Failed", "", "Duplicate upload")
+    assert presenters.import_summary(results) == "1 file imported, 1 failed."
+    assert presenters.import_summary(results[:1] * 2) == "2 files imported."
+
+
+def test_upload_history_rows() -> None:
+    item = {"uploaded_at": "2026-12-06T09:30:00Z", "filename": "m.csv", "kind": "metrics", "provider": None,
+            "row_count": 5, "rejected_rows": 0}  # fmt: skip
+    (row,) = presenters.upload_history_rows([item], {})
+    assert (row["File"], row["Kind"], row["Provider"], row["Rows"]) == ("m.csv", "Metrics", "(none)", 5)
+
+
+def test_approved_overview_and_export_rows() -> None:
+    assert presenters.approved_overview(SUMMARY) == "2 approved findings · 70.50 USD/month"
+    assert presenters.approved_overview({"findings_by_status": {"approved": 1}}) == "1 approved finding"
+    assert presenters.approved_overview({"findings_by_status": {"open": 1}}) is None
+    names = presenters.FindingLabels({"idle_vm": "Idle VM"}, {"aws": "AWS"}, {"vm": "VM"}, 12)
+    (row,) = presenters.export_rows([FINDING], names)
+    assert row["Finding"].startswith("#7 ")
+    assert (row["Savings / month"], row["Region"]) == ("70.50 USD", "us-east-1")

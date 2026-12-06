@@ -357,3 +357,28 @@ Commit the working tree changes with a sensible message.
 ```
 
 **Outcome:** Committed the dashboard UX revision (items 1–11) and the turn 24–26 log entries. `.claude/launch.json` was left out on purpose (local run helper).
+
+## Turn 27 — Elapsed: 11h 38m
+- Timestamp (UTC): 2026-12-06T06:33:02Z
+
+```
+Do the items number 12-23 from UI UX review
+```
+
+**Outcome:** Implemented UX review items 12–23.
+- **Overview:** savings headline ("You could save X/month", share of average monthly spend) with an approved-progress bar. A next-step prompt (Review now / Get the script). Horizontal, sorted, labelled Altair charts, two per row; clicking a rule or provider bar opens Findings filtered to it.
+- **Upload:** one **Import files** button. Each file's format and kind are detected (the API's `kind` field is now optional), and Kind/Provider overrides sit in a collapsed section. An import table shows what each file was recognised as, and a rejected file no longer stops the others. The analysis runs after the import (configurable), followed by Recent uploads. Sync from cloud is always shown, with setup steps and a disabled button when not configured.
+- **Scripts:** lists the approved findings to be exported, with a dry-run callout, "Bash script (.sh)" / "Python script (.py)" labels, a one-click download and a preview.
+- **Navigation:** `st.navigation` gives each page its own URL, Back works, and Findings and Scripts show counts. Viewer toolbar (no Deploy), an "API connected" badge, and money shown to the cent in evidence lines.
+- **Code:** new `DataClient` / `DataApi`.
+- **Docs:** deviations D-UX-5..9 recorded in `doc/features/dashboard.md` §2b.
+- **Checks:** all gates green (584 tests, 98.91% coverage). Checked in the running app. Not committed.
+
+## Turn 28 — Elapsed: 11h 40m
+- Timestamp (UTC): 2026-12-06T06:34:20Z
+
+```
+Commit the working tree changes with a sensible message.
+```
+
+**Outcome:** Committed the dashboard UX revision (items 12–23) and the turn 27–28 log entries. `.claude/launch.json` was left out on purpose (local run helper).

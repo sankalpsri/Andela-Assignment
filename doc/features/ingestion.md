@@ -89,6 +89,7 @@ See [api.md](../api.md).
 | Date | Change |
 |---|---|
 | 2026-12-05 | Initial ingestion (M2). |
+| 2026-12-06 | `kind` is optional: when omitted, the kind of the detected format is used; columns matching formats of more than one kind give 422 asking for the kind. |
 | 2026-12-06 | Tests added; docs aligned (date parsing note, 7 data files). |
 | 2026-12-06 | M8: `GzipReader` accepts `.csv.gz` / `.json.gz` (uploads and cloud sync), capped at `INGESTION__MAX_UPLOAD_MB` after decompression (413), corrupt gzip → 422. |
 

@@ -8,7 +8,7 @@ import pytest
 from pydantic import SecretStr
 from structlog.testing import capture_logs
 
-from dashboard.api_client import REQUEST_ID_HEADER, ApiClient, ApiError, SyncClient, http_client
+from dashboard.api_client import REQUEST_ID_HEADER, ApiClient, ApiError, DataClient, SyncClient, http_client
 from dashboard.config import DashboardSettings, RetrySettings
 
 PREFIX = "/api/v1"
@@ -36,6 +36,11 @@ class Recorder:
 def _client(handler: Handler) -> ApiClient:
     http = httpx2.Client(transport=httpx2.MockTransport(handler), base_url="http://api.test")
     return ApiClient(http, PREFIX, FAST_RETRY, "X-Actor")
+
+
+def _data_client(handler: Handler) -> DataClient:
+    http = httpx2.Client(transport=httpx2.MockTransport(handler), base_url="http://api.test")
+    return DataClient(http, PREFIX, FAST_RETRY)
 
 
 def _sync_client(handler: Handler) -> SyncClient:
@@ -106,7 +111,7 @@ def test_retries_stop_after_max_attempts_with_a_friendly_message() -> None:
 
 def test_connection_errors_say_the_api_is_unreachable() -> None:
     with pytest.raises(ApiError, match="Cannot reach the API"):
-        _client(Recorder(httpx2.ConnectError("refused"))).run_analysis()
+        _data_client(Recorder(httpx2.ConnectError("refused"))).run_analysis()
 
 
 @pytest.mark.parametrize("status", [400, 401, 404, 409, 422])
@@ -143,7 +148,7 @@ def test_action_without_note_sends_no_body() -> None:
 def test_uploads_are_multipart_and_not_retried() -> None:
     recorder = Recorder(_problem(502, "upstream"))
     with pytest.raises(ApiError):
-        _client(recorder).upload("aws.csv", b"a,b\n1,2\n", "billing", "aws")
+        _data_client(recorder).upload("aws.csv", b"a,b\n1,2\n", "billing", "aws")
     (request,) = recorder.requests
     body = request.content
     assert b'name="kind"' in body
@@ -154,8 +159,40 @@ def test_uploads_are_multipart_and_not_retried() -> None:
 
 def test_upload_without_provider_omits_the_field() -> None:
     recorder = Recorder(httpx2.Response(201, json={"upload": {}}))
-    _client(recorder).upload("m.csv", b"x", "metrics", None)
+    _data_client(recorder).upload("m.csv", b"x", "metrics", None)
     assert b'name="provider"' not in recorder.requests[0].content
+
+
+def test_upload_without_kind_lets_the_api_detect_it() -> None:
+    recorder = Recorder(httpx2.Response(201, json={"upload": {}}))
+    _data_client(recorder).upload("m.csv", b"x", None, None)
+    body = recorder.requests[0].content
+    assert b'name="kind"' not in body
+    assert b'filename="m.csv"' in body
+
+
+def test_list_uploads_is_retried_and_pages_from_the_start() -> None:
+    recorder = Recorder(_problem(503, "busy"), httpx2.Response(200, json={"items": [], "total": 0}))
+    assert _data_client(recorder).list_uploads(10) == {"items": [], "total": 0}
+    request = recorder.requests[-1]
+    assert (request.url.path, request.url.params["limit"], request.url.params["offset"]) == (
+        "/api/v1/uploads",
+        "10",
+        "0",
+    )
+    assert len(recorder.requests) == 2
+
+
+def test_health_is_not_retried() -> None:
+    recorder = Recorder(httpx2.ConnectError("refused"))
+    with pytest.raises(ApiError, match="Cannot reach the API"):
+        _client(recorder).health()
+    assert len(recorder.requests) == 1
+
+
+def test_health_answers_when_the_api_is_up() -> None:
+    recorder = Recorder(httpx2.Response(200, json={"status": "ok"}))
+    assert _client(recorder).health() == {"status": "ok"}
 
 
 def test_script_download_uses_the_attachment_filename() -> None:

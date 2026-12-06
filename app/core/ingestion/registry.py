@@ -33,17 +33,21 @@ class NormalizerRegistry:
     def __init__(self, normalizers: Sequence[Normalizer]) -> None:
         self._normalizers = tuple(normalizers)
 
-    def detect(self, kind: UploadKind, provider: Provider | None, sample: RawRow) -> Normalizer:
-        """First normalizer of this kind whose signature matches and whose provider is compatible.
+    def detect(self, kind: UploadKind | None, provider: Provider | None, sample: RawRow) -> Normalizer:
+        """First normalizer (of `kind`, or of any kind when None) whose signature matches and provider fits.
 
         Raises:
-            ValidationError: if no format matches, or the match contradicts the given provider.
+            ValidationError: if no format matches, the match contradicts the given provider, or (kind not
+                given) the columns match formats of more than one kind.
         """
-        matches = [n for n in self._normalizers if n.kind is kind and n.can_handle(sample)]
+        matches = [n for n in self._normalizers if kind in (None, n.kind) and n.can_handle(sample)]
         if not matches:
-            raise ValidationError(f"no known {kind.value} format matches the file's columns")
+            what = kind.value if kind else "billing, inventory or metrics"
+            raise ValidationError(f"no known {what} format matches the file's columns")
         compatible = [n for n in matches if provider is None or n.provider in (None, provider)]
         if not compatible:
             found = matches[0]
             raise ValidationError(f"file looks like {found.name} ({found.provider}), not {provider}")
+        if len({n.kind for n in compatible}) > 1:
+            raise ValidationError("the file's columns match more than one kind of export; choose the kind")
         return compatible[0]

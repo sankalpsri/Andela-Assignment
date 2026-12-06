@@ -43,7 +43,7 @@ def test_first_verdict_wins_and_builds_the_finding() -> None:
         Confidence.SUSPECTED,
         Decimal("75.0"),
     )
-    assert finding.evidence == ("first", "Average cost 2.5000 USD/day, about 75.00 USD/month")
+    assert finding.evidence == ("first", "Average cost 2.50 USD/day, about 75.00 USD/month")
 
 
 def test_clear_verdict_stops_the_chain() -> None:

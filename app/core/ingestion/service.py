@@ -86,9 +86,10 @@ class UploadService:
         with self._uow() as repos:
             if repos.uploads.exists_with_hash(file_sha256):
                 raise ConflictError(f"this file was already uploaded (sha256 {file_sha256[:12]}…)")
-            upload = NewUpload(request.provider or normalizer.provider, request.kind, request.filename, file_sha256)
+            kind = request.kind or normalizer.kind
+            upload = NewUpload(request.provider or normalizer.provider, kind, request.filename, file_sha256)
             upload_id = repos.uploads.create(upload)
-            self._store(itertools.chain([first], rows), normalizer, repos.sink_for(request.kind), upload_id, tally)
+            self._store(itertools.chain([first], rows), normalizer, repos.sink_for(kind), upload_id, tally)
             repos.uploads.set_counts(upload_id, tally.accepted, tally.rejected)
             summary = self._require(repos.uploads.get(upload_id), upload_id)
         logger.info(
